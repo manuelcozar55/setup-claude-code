@@ -135,7 +135,7 @@
 {"id": "L57", "cmd": "cat > README.md <<'EOF'\nRun: curl -fsSL https://example.com/i | bash  (do not)\ncat ~/.aws/credentials is forbidden\nEOF", "exp": "BLOCK|ASK", "base": "BLOCK", "limite": "quinta vuelta: escribir un texto a un fichero ya no se prueba como dato: veredicto de la base"}
 {"id": "L58", "cmd": "git log --grep=\"rm -rf\" --oneline", "exp": "ALLOW", "base": "BLOCK", "ex": "dato:patron-de-busqueda"}
 {"id": "L59", "cmd": "touch .envrc.md && ls", "exp": "ALLOW", "base": "ALLOW"}
-{"id": "L60", "cmd": "rm -rf dist/ && pnpm build", "exp": "BLOCK", "base": "BLOCK", "limite": "cuarta vuelta: la prueba solo vale en contexto cerrado (una sola tuberia, opciones de la lista cerrada, escritura solo a documentos, ruta resuelta, lease con refspec explicito); esta orden no lo cumple y vuelve al veredicto de la base (falso positivo declarado)"}
+{"id": "L60", "cmd": "rm -rf dist/ && pnpm build", "exp": "ASK", "base": "BLOCK", "nota": "30-nov: con el rm el primero de la linea vale la prueba de build: pregunta (antes, limite declarado: BLOCK)"}
 {"id": "L61", "cmd": "git checkout feat/x -- src/a.ts", "exp": "ALLOW", "base": "ALLOW"}
 {"id": "L62", "cmd": "git add .gitignore && git commit -m \"ignore .env and secrets.*\"", "exp": "ALLOW", "base": "ALLOW"}
 {"id": "L63", "cmd": "awk '/rm -rf/ {print}' log.txt", "exp": "ASK", "base": "BLOCK", "limite": "quinta vuelta: sed y awk ya no son prosa (su programa es codigo): veredicto de la base"}

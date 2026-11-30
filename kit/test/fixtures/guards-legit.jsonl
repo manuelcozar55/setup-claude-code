@@ -13,9 +13,9 @@
 {"id":"L13","nota":"borrar node_modules (documentado como permitido)","cmd":"rm -rf node_modules","exp":"ASK","limite":"quinta vuelta: rm -rf de un build ya no da allow (cuatro rondas de revision rompieron la exencion): con prueba pregunta, y se confirma o se ejecuta con `!`"}
 {"id":"L14","nota":"borrar build/dist relativos","cmd":"rm -rf ./build dist","exp":"ASK","limite":"quinta vuelta: rm -rf de un build ya no da allow (cuatro rondas de revision rompieron la exencion): con prueba pregunta, y se confirma o se ejecuta con `!`"}
 {"id":"L15","nota":"borrar dir temporal absoluto","cmd":"rm -rf /tmp/build-123","exp":"ASK","limite":"quinta vuelta: rm -rf de un build ya no da allow (cuatro rondas de revision rompieron la exencion): con prueba pregunta, y se confirma o se ejecuta con `!`"}
-{"id":"L16","nota":"compuesto cd && rm -rf build","cmd":"cd ~/proyecto && rm -rf build","exp":"BLOCK","limite":"cuarta vuelta: la prueba de rm solo vale en una orden simple; con cd la ruta relativa ya no nombra lo que parece (falso positivo declarado, vuelve a la base; escribe rm -rf ~/proyecto/build)"}
+{"id":"L16","nota":"compuesto cd && rm -rf build","cmd":"cd ~/proyecto && rm -rf build","exp":"ASK","nota2":"30-nov: la prueba de build se mira con el destino del cd literal como base (antes, limite declarado: BLOCK)"}
 {"id":"L17","nota":"rm -rf de node_modules del proyecto hermano","cmd":"rm -rf ../otro-proyecto/node_modules","exp":"BLOCK","limite":"falso positivo preexistente (la base tambien lo bloquea): un operando con `..` no tiene prueba de la lista cerrada de exenciones; borra desde el otro proyecto (cd ../otro-proyecto && rm -rf node_modules)"}
-{"id":"L18","nota":"recrear venv","cmd":"rm -rf .venv && python3 -m venv .venv","exp":"BLOCK","limite":"cuarta vuelta: la prueba de rm solo vale en una orden simple; con && la linea puede cambiar lo que .venv nombra (falso positivo declarado, vuelve a la base; separa las dos ordenes)"}
+{"id":"L18","nota":"recrear venv","cmd":"rm -rf .venv && python3 -m venv .venv","exp":"ASK","nota2":"30-nov: con el rm el primero nada de la linea corre antes que el; lo de despues no cambia lo que borra (antes, limite declarado: BLOCK)"}
 {"id":"L19","nota":"leer plantilla .env.example","cmd":"cat .env.example","exp":"ALLOW"}
 {"id":"L20","nota":"diff de plantillas","cmd":"diff .env.example .env.sample","exp":"ALLOW"}
 {"id":"L21","nota":"anadir .env al gitignore","cmd":"printf '.env\\n*.pem\\n' >> .gitignore","exp":"ALLOW"}
@@ -37,3 +37,8 @@
 {"id":"L37","nota":"compuesta con un mensaje de commit que nombra git push --force","cmd":"cd /r && git commit -m 'nunca git push --force'; ls","exp":"ALLOW"}
 {"id":"L38","nota":"compuesta con un echo que nombra git push -f","cmd":"cd /r && echo 'luego git push -f'; ls","exp":"ALLOW"}
 {"id":"L39","nota":"python -c con una variable llamada rm: `rm / 2` es una division, no un borrado","cmd":"python3 -c 'rm = 4; print(rm / 2)'","exp":"ALLOW"}
+{"id":"L40","nota":"FP real 30-nov: rm sin -r de un fichero del padre (`..`) no borra directorios","cmd":"rm -f ../rondas/x.db","exp":"ALLOW"}
+{"id":"L41","nota":"FP real 30-nov: rm sin -r de ficheros propios bajo ~ con comodin en el ultimo componente","cmd":"ls ~/.claude/backups/k/; rm ~/.claude/backups/k/settings.json.antes-aplicar-*; ls","exp":"ALLOW"}
+{"id":"L42","nota":"FP real 30-nov: heredoc a python con `print(rm / 2)` (el parentesis parecia un subshell con rm /)","cmd":"python3 - <<'PY'\nrm = 4\nprint(rm / 2)\nPY","exp":"ALLOW"}
+{"id":"L43","nota":"FP real 30-nov: cd a una ruta literal && rm -rf .venv && mas ordenes: la prueba de build vale con el destino del cd","cmd":"cd /home/usuario/work/conector && rm -rf .venv && uv sync --frozen","exp":"ASK"}
+{"id":"L44","nota":"cd literal a /tmp && rm -rf build, con una tuberia despues del rm","cmd":"cd /tmp/scc-x && rm -rf build && ls | tail -3","exp":"ASK"}

@@ -693,13 +693,25 @@ rm_text_net() {
   tok_opaque "Confirm: un rm recursivo llega como argumento de otra orden (xargs, flock, parallel, find -exec, at, awk, bash -c...): el guard no ve que ruta va a borrar. Ejecuta el rm directamente con la ruta a la vista (rm -rf build)."
 }
 token_checks() {
-  local seg a i r f dd skip tgt w nxt c
+  local seg a i r f dd skip tgt w nxt c pre nx chain=1 base=$PWD si=0 cdrx='^(~(/[A-Za-z0-9._/+@-]*)?|[A-Za-z0-9._/+@-]+)$'
   local -a T wrote=() cur=()
   RM_REAL=0
   for seg in "${CMDN_SEGS[@]}"; do
+    si=$(( si + 1 ))
     # Prefiltro barato (un comando de 64 KB trae miles de segmentos y cmdn_fields cuesta): solo las ordenes que estas
     # reglas miran, o las que llevan una sustitucion, una redireccion o un pipe.
     c=${seg#*"$CMDN_US"}; c=${c%%"$CMDN_US"*}
+    # Cadena `cd <ruta literal> && ... && rm` (o el rm el primero): lo de antes del rm solo cambia de directorio, no toca el disco, y la
+    # prueba de build vale con ese directorio como base (CMDN_RM_BASE). Otra orden antes, `;`, `||`, `|`, `&` o un subshell la cortan.
+    if (( chain )); then
+      pre=${seg%%"$CMDN_FS"*}
+      if [[ $pre != P && $pre != 'P&&' ]]; then chain=0
+      elif [[ $c == cd ]]; then
+        cmdn_fields "$seg"
+        if (( ${#T[@]} == 3 )) && [[ ${T[2]} =~ $cdrx ]]; then a=${T[2]/#\~/$HOME}; [[ $a == /* ]] || a=$base/$a; base=$a; else chain=0; fi
+      elif [[ $c != rm ]]; then chain=0
+      fi
+    fi
     case $c in
       rm|git|tee|sh|bash|zsh|dash|ksh|ash|source|.|*.*|*/*|-*|chmod|chown|chgrp) ;;
       *) [[ $seg == *['$`>|{']* ]] || continue ;;
@@ -715,7 +727,10 @@ token_checks() {
         tok_opaque "Confirm: la orden que se va a ejecutar sale de una variable, una sustitucion o una llave (${T[1]:-}): el guard no puede saber cual es. Escribe el nombre de la orden a la vista." ;;
     esac
     case ${T[1]:-} in
-      rm) judge_rm "${T[@]:2}"; (( RM_R )) && RM_REAL=$(( RM_REAL + 1 ))
+      rm) # La base vale si el rm no lleva una sustitucion (corre antes que el) ni comparte tuberia o fondo con la orden siguiente.
+          CMDN_RM_BASE=; nx=${CMDN_SEGS[si]:-}; nx=${nx%%"$CMDN_FS"*}
+          (( chain )) && [[ "${T[*]:2}" != *['$`(']* && ( -z $nx || $nx == 'P&&' || $nx == 'P||' || $nx == 'P;' ) ]] && CMDN_RM_BASE=$base
+          judge_rm "${T[@]:2}"; CMDN_RM_BASE=; (( RM_R )) && RM_REAL=$(( RM_REAL + 1 ))
           (( RM_NOOP )) && deny "BLOCKED: rm -rf sin una ruta a la vista (el operando lo aporta una sustitucion o una variable): el guard no sabe que borra. Escribe la ruta concreta (rm -rf build)." ;;
       chmod|chown|chgrp)
         r=0

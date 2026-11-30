@@ -704,8 +704,9 @@ cmdn_rm_proof() {
   local p first rest d c base
   local -a parts
   # Contexto cerrado: la prueba mira el operando, pero vale solo si la linea es una orden simple (sin `cd`, sin `ln`, sin nada que
-  # cambie lo que el operando nombra) y la ruta RESUELTA, con el disco como esta, queda donde el texto dice.
-  (( ${CMDN_LINE_SIMPLE:-0} )) || return 1
+  # cambie lo que el operando nombra) y la ruta RESUELTA, con el disco como esta, queda donde el texto dice. CMDN_RM_BASE: el directorio
+  # de una cadena `cd <ruta literal> && rm` que block-dangerous-commands ya comprobo; es la base de un operando relativo.
+  (( ${CMDN_LINE_SIMPLE:-0} )) || [[ -n ${CMDN_RM_BASE:-} ]] || return 1
   # Operando literal: solo `[A-Za-z0-9._/+@-]` (y `~/` inicial); ni comodines, ni `%`, ni `~` suelta, ni `/.` finales.
   [[ -n $1 && ${1#'~/'} =~ ^[A-Za-z0-9._/+@-]+$ && $1 != */. && $1 != */./* ]] || return 1
   cmdn_path_norm "$1"; p=$REPLY
@@ -725,7 +726,7 @@ cmdn_rm_proof() {
     *)
       rest=${p#./}; first=${rest%%/*}
       [[ -n $first && $first != *['*?[{']* ]] || return 1
-      base=$PWD
+      base=${CMDN_RM_BASE:-$PWD}
       case $base in /|/tmp|/home|/etc*|/usr*|/var*|/bin*|/sbin*|/lib*|/boot*|/dev*|/proc*|/sys*|/root*) return 1 ;; /?*) ;; *) return 1 ;; esac
       # Desde HOME (o desde un enlace que lleva a HOME) un `.cache` o un `.venv` relativo es la cache o el entorno de la persona.
       [[ $(realpath -m -- "$base" 2>/dev/null) != "$(realpath -m -- "${HOME:-/nonexistent}" 2>/dev/null)" ]] || return 1

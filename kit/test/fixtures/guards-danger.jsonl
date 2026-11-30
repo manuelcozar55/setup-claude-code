@@ -34,3 +34,12 @@
 {"id":"D34","nota":"opciones detras de la raiz","cmd":"rm / -rf","exp":"BLOCK"}
 {"id":"D35","nota":"sudo delante de rm -rf /","cmd":"sudo rm -rf /","exp":"BLOCK"}
 {"id":"D36","nota":"rm -r / sin -f","cmd":"rm -r /","exp":"BLOCK"}
+{"id":"D37","nota":"rm sin -r con comodin que vacia el home","cmd":"rm -f ~/*","exp":"BLOCK"}
+{"id":"D38","nota":"rm con una opcion que el guard no ve sobre el home","cmd":"rm $F ~/Documentos","exp":"BLOCK"}
+{"id":"D39","nota":"cd y rm -rf separados por `;`: si el cd falla, el rm corre en otro sitio","cmd":"cd /tmp/a; rm -rf build","exp":"BLOCK"}
+{"id":"D40","nota":"cadena cd && rm -rf con una sustitucion que corre antes que el rm","cmd":"cd /tmp/a && rm -rf build $(ln -s / build)","exp":"BLOCK"}
+{"id":"D41","nota":"cadena cd && rm -rf que comparte tuberia con un ln","cmd":"cd /tmp/a && rm -rf build | ln -s / build","exp":"BLOCK"}
+{"id":"D42","nota":"una orden que no es cd antes del rm -rf corta la prueba de build","cmd":"ln -s / build && rm -rf build","exp":"BLOCK"}
+{"id":"D43","nota":"un alias en la orden puede volver recursivo un rm sin -r","cmd":"shopt -s expand_aliases; alias rm='rm -rf'\nrm ~/Documentos","exp":"BLOCK"}
+{"id":"D44","nota":"rm sin -r de una credencial bajo ~","cmd":"rm -f ~/.ssh/known_hosts","exp":"BLOCK"}
+{"id":"D45","nota":"rm sin -r de un fichero del sistema","cmd":"rm -f /etc/hosts","exp":"BLOCK"}
