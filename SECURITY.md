@@ -171,7 +171,7 @@ están en la lista (`script -c`, `su -c`, `setpriv`, `chroot`…), y más de 3 n
 por seguridad). `git clean -id` y `-di` se deniegan aunque sean interactivos (lado conservador).
 
 **Leer credenciales por Bash** (`secret-guard.sh`, espejo de los `deny` de Read): se deniega cuando la clave de `~/.ssh`,
-`~/.aws/credentials`, un `.env`, `~/.git-credentials`, `~/.config/gh/hosts.yml`, `~/.netrc` o `~/.gnupg` es **operando** de
+`~/.aws/credentials`, un `.env`, `~/.git-credentials`, `~/.config/gh/hosts.yml`, `~/.netrc`, `~/.pgpass`, `~/.npmrc`, `~/.kube/config`, `~/.docker/config.json` o `~/.gnupg` es **operando** de
 `cat`, `head`, `base64`, `xxd`, `cp`, `tar`, `scp`, `openssl`, `curl -F f=@…` y similares. Se decide por el operando, no por el
 texto: el literal dentro de `grep`, `git commit -m`, `echo`, un heredoc de texto o un comentario pasa, y también `ls ~/.ssh`,
 `ssh -i`, `ssh-add`, `cat ~/.ssh/config|known_hosts|*.pub` y `cp .env.example .env`. Donde un caso benigno y uno malo no se

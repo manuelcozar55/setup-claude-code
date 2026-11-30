@@ -114,7 +114,7 @@ cred_path() {
   local -a comps
   # Atajo de coste: sin glob, llave ni un trozo de los nombres sensibles no puede casar (todo lo de abajo exige uno de estos trozos).
   # shellcheck disable=SC1083  # la { va literal dentro del corchete: es uno de los caracteres que se buscan
-  case $1 in *.ssh*|*.aws*|*.gnupg*|*.env*|*.netrc*|*_netrc*|*.git-credentials*|*id_*|*hosts.yml*|*[*?[{]*) ;; *) return 1 ;; esac
+  case $1 in *.ssh*|*.aws*|*.gnupg*|*.env*|*.netrc*|*_netrc*|*.git-credentials*|*.pgpass*|*.npmrc*|*.kube*|*.docker*|*id_*|*hosts.yml*|*[*?[{]*) ;; *) return 1 ;; esac
   # Tope de trabajo: cada operando que llega aqui cuesta un analisis de ruta; pasado el tope el guard pide confirmacion (nunca allow en silencio).
   (( ++CRED_W <= CRED_MAX_W )) || cred_overwork
   BEX=(); brace_expand "$1"
@@ -125,8 +125,10 @@ cred_path() {
     b=${comps[n-1]}
     env_name "$b" && return 0
     case $b in
-      id_rsa|id_dsa|id_ecdsa|id_ed25519|id_ecdsa_sk|id_ed25519_sk|.netrc|_netrc|.git-credentials) return 0 ;;
+      id_rsa|id_dsa|id_ecdsa|id_ed25519|id_ecdsa_sk|id_ed25519_sk|.netrc|_netrc|.git-credentials|.pgpass|.npmrc) return 0 ;;
       hosts.yml) (( n >= 2 )) && [[ ${comps[n-2]} == gh ]] && return 0 ;;
+      config) (( n >= 2 )) && [[ ${comps[n-2]} == .kube ]] && return 0 ;;
+      config.json) (( n >= 2 )) && [[ ${comps[n-2]} == .docker ]] && return 0 ;;
     esac
     for (( i = 0; i < n; i++ )); do
       c=${comps[i]}; k=
