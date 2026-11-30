@@ -89,7 +89,7 @@ efectividad --registrar --markdown   # fila en session-logs/efectividad.tsv y bl
 
 Límites: la heurística de correcciones cuenta también los «no» que no corrigen; las sesiones de
 `claude -p` (cupo, rutinas) cuentan como sesiones de un mensaje; Claude Code borra los transcripts
-a los 30 días (`cleanupPeriodDays`), así que `--registrar` es lo que conserva la serie.
+a los 14 días (`cleanupPeriodDays`), así que `--registrar` es lo que conserva la serie.
 
 ## Una ficha para repetir cada mes
 
