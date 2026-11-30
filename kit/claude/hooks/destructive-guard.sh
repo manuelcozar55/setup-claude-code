@@ -56,7 +56,43 @@ COMMAND_SCAN=$CMDN_EXEC
 # Las formas largas (--recursive/--force) van en la clase de opciones: solo se aceptaban
 # grupos de flags cortos, asi que `rm --recursive --force /home/usuario/docs` no
 # emparejaba la ruta sensible y salia limpio de los cinco guards.
-RM_SENS_RX='rm\s+((-[rf]+|--recursive|--force)\s+)*(\/$|\/\s|\/[^a-z]|\/home|\/etc|\/usr|\/var|\/root|\/boot|~|\.\.($|[^[:alnum:]_.-]))'
+# La raiz `/` exige al menos una opcion: `rm / 2` dentro de un script (variable rm) es una division.
+RM_SENS_RX='rm\s+(((-[rf]+|--recursive|--force)\s+)+(\/$|\/\s|\/[^a-z])|((-[rf]+|--recursive|--force)\s+)*(\/home|\/etc|\/usr|\/var|\/root|\/boot|~|\.\.($|[^[:alnum:]_.-])))'
+# Sin -r un rm no borra directorios: `rm ~/x.log` o `rm -f ../x.db` borran esos ficheros y `rm ~`, `rm ..` o `print(rm / 2)` fallan o no
+# son un rm. La ruta sensible pesa si el rm es recursivo, si una opcion no se ve (`$F`) o si un comodin vacia la raiz, el home o el padre.
+# Exencion `rm-sin-recursivo` (test/fixtures/guards-exenciones.txt). Un `alias`, una `function` o un `rm()` en la orden pueden redefinir rm:
+# entonces todo rm cuenta como recursivo. Las opciones van por lista cerrada (-f -i -I -v -d y sus largas): cualquier otra cuenta como -r.
+# Igual una variable en un argumento o una sustitucion en la orden (el parser saca `...` y $( ) de la palabra): al partirse traen opciones.
+RM_REDEF_RX='(^|[^[:alnum:]_-])(alias|function)([^[:alnum:]_-]|$)|(^|[^[:alnum:]_.-])rm[[:space:]]*\(\)'
+rm_tree() {
+  local a
+  # shellcheck disable=SC2016  # `$(` es el TEXTO de la orden.
+  [[ $COMMAND =~ $RM_REDEF_RX || $COMMAND == *'`'* || $COMMAND == *'$('* ]] && return 0
+  for a in "$@"; do
+    case $a in
+      --) return 1 ;;
+      *['$`']*) return 0 ;;
+      --force|--verbose|--dir|--interactive|--interactive=*|--one-file-system|--preserve-root|--preserve-root=*) ;;
+      --*) return 0 ;;
+      -?*) [[ ${a:1} == *[!fiIvd]* ]] && return 0 ;;
+    esac
+  done
+  return 1
+}
+# rm_grave: lo que ni sin -r pasa. Una ruta absoluta fuera de /home (el sistema, /mnt/c), una credencial o un comodin que vacia el home
+# (`~/*`, `~user/*`, `$HOME/*`, `/home/<usuario>/*`), el padre o un directorio de primer nivel.
+# Un operando con `/` final es un directorio, que sin -r no se borra (`print(rm / 2)` en un heredoc de python).
+rm_grave() {
+  local d=${1%/*}
+  [[ $1 == */ ]] && return 1
+  [[ $1 == /* && $1 != /home/* ]] && return 0
+  case $1 in *.ssh*|*.gnupg*|*.aws*|*.azure*|*.kube*|*.docker*|*gcloud*|*.netrc*|*.pgpass*|*.npmrc*|*.git-credentials*|*.env*|*secrets.*) return 0 ;; esac
+  [[ $1 == */* && ${1##*/} == *['*?[']* ]] || return 1
+  # shellcheck disable=SC2016  # `$HOME` es el TEXTO del operando.
+  case $d in '$HOME'|'${HOME}'|..|*/..) return 0 ;; esac
+  [[ $d == /home/* ]] && d=/${d#/home/}
+  [[ ( $d == /* || $d == '~'* ) && ${d:1} != */* ]]
+}
 if echo "$COMMAND_SCAN" | grep -qE "$RM_SENS_RX"; then
   # La exencion de un directorio de build es del OPERANDO de ese rm, no de una palabra `build`/`dist`/`tmp` en cualquier otra
   # parte de la orden (`flock l rm -rf ~/x; ls build/`). Si el regex salta y no se logra atribuir a ningun operando, se bloquea.
@@ -64,10 +100,12 @@ if echo "$COMMAND_SCAN" | grep -qE "$RM_SENS_RX"; then
   while IFS= read -r m; do
     m=${m//[\'\"\`]/}
     read -ra W <<<"$m"
+    rm_tree "${W[@]:1}" && TREE=1 || TREE=0
     for a in "${W[@]:1}"; do
       [[ $a == -* ]] && continue
       echo "rm $a" | grep -qE "$RM_SENS_RX" || continue
       HIT=1
+      (( TREE )) || rm_grave "$a" || continue
       cmdn_rm_proof "$a" || SAFE=0
     done
   done < <(echo "$COMMAND_SCAN" | grep -oE '(^|[^[:alnum:]_.-])rm[[:space:]][^;&|]*')
@@ -368,7 +406,7 @@ r2_descend() {
   CMDN_SEGS=("${saved[@]}")
 }
 check5() {
-  local depth=$1 seg a dd force dry skip inner i k g pt prev=''
+  local depth=$1 seg a dd force dry skip inner i k g pt tree prev=''
   local -a T segs gopts
   segs=("${CMDN_SEGS[@]}")
 for seg in "${segs[@]}"; do
@@ -456,10 +494,11 @@ for seg in "${segs[@]}"; do
       fi
       r2_descend "$depth" "$inner" ;;
     rm)
-      dd=0
+      dd=0; rm_tree "${T[@]:2}" && tree=1 || tree=0
       for a in "${T[@]:2}"; do
         if (( ! dd )) && [[ $a == -- ]]; then dd=1; continue; fi
         if (( ! dd )) && [[ $a == -* ]]; then continue; fi
+        (( tree )) || rm_grave "$a" || continue
         if cmdn_sensitive_operand "$a" && ! cmdn_rm_proof "$a"; then
           log_block "rm on sensitive path"
           echo "BLOCKED: rm on sensitive path (WSL2 risk: NTFS junctions can delete beyond target)." >&2

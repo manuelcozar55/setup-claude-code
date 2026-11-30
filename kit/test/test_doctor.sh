@@ -449,4 +449,15 @@ ck "$(echo "$out" | grep -c "^PASS · statusLine resuelve a $CLAUDE_HOME/")" "1"
 ck "$(echo "$out" | grep -c '^WARN · .*hooks cablean .HOME/.claude')" "1" "doctor avisa si CLAUDE_HOME no es \$HOME/.claude (los hooks no se ejecutan)"
 export CLAUDE_HOME="$CH_SAVE"
 
+# Un hook retirado (lista de hooks-retirados.sha256) que sigue cableado en settings.json: WARN con el nombre; sin cablearlo, nada.
+export CLAUDE_HOME="$tmp/home9/.claude"; mkdir -p "$tmp/home9"
+HOME="$tmp/home9" bash "$KIT/install.sh" >/dev/null 2>&1
+d9() { env -u ANTHROPIC_BASE_URL HOME="$tmp/home9" XDG_CONFIG_HOME="$tmp/home/.config" bash "$KIT/doctor.sh" 2>&1; }
+set +e; out="$(d9)"; set -e
+ck "$(echo "$out" | grep -c '^WARN .*hook retirado')" "0" "hook retirado: sin cablear -> sin WARN"
+jq '.hooks.Stop += [{"hooks":[{"type":"command","command":"$HOME/.claude/hooks/stop-context-gauge.sh"}]}]' "$CLAUDE_HOME/settings.json" > "$tmp/s9.json" && cp "$tmp/s9.json" "$CLAUDE_HOME/settings.json"
+set +e; out="$(d9)"; set -e
+ck "$(echo "$out" | grep -c '^WARN .*hook retirado.*stop-context-gauge.sh')" "1" "hook retirado: cableado en settings.json -> WARN"
+export CLAUDE_HOME="$CH_SAVE"
+
 echo "== $pass passed, $fail failed =="; [ "$fail" -eq 0 ]

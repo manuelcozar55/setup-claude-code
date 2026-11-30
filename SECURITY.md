@@ -112,12 +112,25 @@ separador y su origen** (`;`, `&&`, `|`, subshell, `$(…)`, heredoc) y reconoce
   prueba no existe: manda el veredicto de la base. En la duda se quita la exención; el precio son falsos positivos declarados, nunca un
   bypass nuevo.
   **Lista cerrada de exenciones** (`test/fixtures/guards-exenciones.txt`; un nombre fuera de ella hace caer el test), todas solo en
-  contexto cerrado, una línea por exención y **cinco en total** (quinta vuelta):
+  contexto cerrado salvo `rm-sin-recursivo` (mira solo las opciones de ese `rm`), una línea por exención y **seis en total** (quinta
+  vuelta y 30-nov):
   - `dato:echo-sin-consumidor`: el texto de un `echo`/`printf` que ningún intérprete lee (sin tubería o solo con receptores de texto).
   - `dato:patron-de-busqueda`: el patrón de `grep`/`rg`/`ag`/`ack` con opciones de la lista cerrada.
   - `dato:mensaje-de-commit`: `-m` de `git commit|tag|stash|notes|revert`, `--title|--body` de `gh`. `git merge -m` ya no cuenta (sexta vuelta: una estrategia externa, `-s ext`, ejecuta un programa): veredicto de la base.
   - `dato:heredoc-de-texto`: el cuerpo de un heredoc que lee `cat`, `grep`, `head`… y que no se escribe a ningún fichero.
   - `git-rm-cached`: `git rm --cached [-r|-q|-n|--ignore-unmatch] <ruta relativa>`, sin `-f`, sin `..` ni rutas absolutas o `~`.
+  - `rm-sin-recursivo` (30-nov): un `rm` con opciones solo de la lista cerrada (`-f -i -I -v -d` y sus largas; `-r`, una opción
+    desconocida o una que el guard no ve, `$F`, cuentan como recursivas) no puede borrar un directorio, solo los ficheros que nombra:
+    `rm -f ../x.db` o `rm ~/backups/x.json.*` pasan. Solo bajo `~`, `/home` o una ruta relativa: una ruta absoluta fuera de `/home`
+    (`/etc/x`, `/mnt/c/...`), una credencial (`~/.ssh/...`, `.aws`, `.env`...), un comodín que vacía el home o el padre (`rm -f ~/*`,
+    `/home/<usuario>/*`, `../*`), una variable en sus argumentos o un `alias`, `function`, `rm()` o una sustitución (`` `…` ``, `$( )`)
+    en la orden siguen bloqueados. No es de contexto cerrado: un `cd`, un
+    `;` o una tubería no ensanchan lo que borra (la base ya dejaba pasar `cd /etc && rm hosts`), así que su sensor de composición
+    (`test_guards_monotonia.sh`, `CTX_FREE`) le inyecta solo opciones, sustituciones y redefiniciones de `rm`.
+  **Cadena `cd <ruta literal> && … && rm -rf`** (30-nov): la prueba de directorio de build (que solo pregunta, nunca da permiso) vale
+  también si todo lo que va antes del `rm` es `cd` a una ruta literal u otro `rm`, unidos por `&&`, con el destino del `cd` como base
+  del operando relativo; el `rm` sin sustitución y sin compartir tubería ni fondo con la orden siguiente. Un `cd` no toca el disco;
+  cualquier otra orden antes (`ln`, `mkdir`, `git checkout`), un `;`, un `||` o un subshell devuelven el veredicto de la base.
   **Familias retiradas** (cuatro rondas de revisión las rompieron una y otra vez; no se parchean, se quitan, y vuelve el veredicto de
   la base): (1) escribir un texto a un fichero como dato (`echo … > f`, `cat > f <<EOF`, `tee f`, `sort -o`); (2) `uniq` y `xxd`
   como receptores de texto; (3) los programas de `sed` y `awk` como prosa; (4) `rm -rf` de un directorio de build (`build-relativo`,
@@ -171,7 +184,7 @@ están en la lista (`script -c`, `su -c`, `setpriv`, `chroot`…), y más de 3 n
 por seguridad). `git clean -id` y `-di` se deniegan aunque sean interactivos (lado conservador).
 
 **Leer credenciales por Bash** (`secret-guard.sh`, espejo de los `deny` de Read): se deniega cuando la clave de `~/.ssh`,
-`~/.aws/credentials`, un `.env`, `~/.git-credentials`, `~/.config/gh/hosts.yml`, `~/.netrc` o `~/.gnupg` es **operando** de
+`~/.aws/credentials`, un `.env`, `~/.git-credentials`, `~/.config/gh/hosts.yml`, `~/.netrc`, `~/.pgpass`, `~/.npmrc`, `~/.kube/config`, `~/.docker/config.json` o `~/.gnupg` es **operando** de
 `cat`, `head`, `base64`, `xxd`, `cp`, `tar`, `scp`, `openssl`, `curl -F f=@…` y similares. Se decide por el operando, no por el
 texto: el literal dentro de `grep`, `git commit -m`, `echo`, un heredoc de texto o un comentario pasa, y también `ls ~/.ssh`,
 `ssh -i`, `ssh-add`, `cat ~/.ssh/config|known_hosts|*.pub` y `cp .env.example .env`. Donde un caso benigno y uno malo no se

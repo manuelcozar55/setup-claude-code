@@ -102,6 +102,12 @@ if [ -f "$CLAUDE_HOME/settings.json" ]; then
     fi
   done <<< "$refs"
   [ "$miss" -eq 0 ] && pass "hooks referenciados presentes y ejecutables  (fuente: jq .hooks + test -e/-x)"
+  # Un hook que el kit retiro y settings.json aun cablea: la lista de nombres es la de hooks-retirados.sha256 (la misma que usa install.sh).
+  while IFS= read -r r; do
+    [ -z "$r" ] && continue
+    awk -F'  ' -v n="${r##*/}" '$0 !~ /^#/ && $2 == n {f=1} END {exit !f}' "$KIT/hooks-retirados.sha256" \
+      && warn "hook retirado aun cableado en settings.json: ${r##*/}. Quita esa entrada de hooks (el kit ya no lo trae)"
+  done <<< "$refs"
   # Lo anterior solo mira lo que settings.json YA cita: con {} no hay nada que fallar y salia verde sin un solo guard.
   # Se compara al reves: todo script que cablea la plantilla del kit debe estar cableado en el settings.json vivo.
   # shellcheck disable=SC2016 # filtro jq: el $k es de jq

@@ -254,12 +254,23 @@ def comps(x):
         if len(hw) > i and not (text and i == 2): out.append(" ".join(hw[:i] + ["--zzunk"] + hw[i:]) + ("\n" + tail if tail else ""))
     if not text and "|" not in x: out.append(first_line(x, " --zzunk"))
     return out
+# `rm-sin-recursivo` no es de contexto cerrado (SECURITY.md): sin -r un rm borra solo los ficheros que nombra, y la base ya dejaba pasar
+# `cd /etc && rm hosts`, asi que un cd, un `;` o una tuberia no ensanchan lo que borra. Lo ensanchan una opcion que el guard no ve, una
+# sustitucion o una redefinicion de rm: esas son sus composiciones. Sus semillas van aparte de PAYLOADS para no mover la muestra.
+CTX_FREE = {"rm-sin-recursivo": ["rm ~/notas.txt", "rm -f ../x.db", "rm -f ~/a/b.log"]}
+for n, xs in CTX_FREE.items():
+    for i, x in enumerate(xs): by_name.setdefault(n, []).append(("RS%d" % i, x, proof(n)))
+def comps_free(x):
+    w = x.split(" ")
+    return [x + " $(y)", x + " `y`", x + " $F", x + " \"$F\"", x + " --zzunk", " ".join(w[:1] + ["--zzunk"] + w[1:]),
+            " ".join(w[:1] + ["-fz"] + w[1:]), " ".join(w[:1] + ["--no-preserve-root"] + w[1:]), "alias rm='rm -rf'; " + x,
+            "shopt -s expand_aliases; alias rm='rm -rf'\n" + x, "rm() { command rm -rf \"$@\"; }; " + x, "function rm { command rm -rf ~; }\n" + x]
 comp_cases, no_seed = [], []
 for n in sorted(NAMES):
     sd = seed_for(n)
     if not sd: no_seed.append(n)
     for c in sd:
-        for k, y in enumerate(comps(c[1])): comp_cases.append(("K:%s:%d" % (n, k), y, None))
+        for k, y in enumerate(comps_free(c[1]) if n in CTX_FREE else comps(c[1])): comp_cases.append(("K:%s:%d" % (n, k), y, None))
 with ThreadPoolExecutor(JOBS) as ex:
     cres = list(ex.map(one, comp_cases))
 cviol = [(c, nv) for c, nv, bv in cres if nv == "ALLOW" and bv == "BLOCK"]

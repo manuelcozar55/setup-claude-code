@@ -7,6 +7,18 @@ etiquetado.
 
 ## [Unreleased]
 
+### Añadido
+
+- `secret-guard.sh` deniega leer por Bash `~/.pgpass`, `~/.npmrc`, `~/.kube/config` y `~/.docker/config.json`, con la misma semántica que `~/.netrc`: Sentinel es opcional desde la 3.0.0 y era lo único que los frenaba
+- `doctor.sh` avisa (WARN) cuando `settings.json` aún cablea un hook retirado, con la lista de `hooks-retirados.sha256`
+
+### Arreglado
+
+- `destructive-guard.sh` ya no bloquea la división `rm / 2` dentro de un script (una variable llamada `rm`): borrar la raíz exige al menos una opción `-r`/`-f`
+- `destructive-guard.sh` deja pasar un `rm` sin `-r` de ficheros propios bajo `~` o `..` (`rm -f ../x.db`, `rm ~/backups/x.json.*`) y el `print(rm / 2)` de un heredoc a python: un rm sin recursivo no borra directorios (exención nueva `rm-sin-recursivo`, con las opciones de rm por lista cerrada; `rm -f ~/*`, una credencial, una ruta del sistema, una opción desconocida, una variable o un `alias`/`function`/sustitución en la orden siguen bloqueados)
+- `block-dangerous-commands.sh` pregunta, en vez de denegar, `cd <ruta literal> && rm -rf .venv && uv sync` y `rm -rf node_modules && pnpm install`: la prueba de directorio de build vale si antes del rm solo hay `cd` literales unidos por `&&` (L16 y L18 dejan de ser límites declarados)
+- `guia/04-mide-tu-setup.md` dice 14 días de transcripts (`cleanupPeriodDays`), como la plantilla
+
 ## [3.0.1] - 2026-11-27
 
 Los falsos positivos de los guards pasan a medirse en uso real, el deny de push deja de dispararse por texto que solo se
