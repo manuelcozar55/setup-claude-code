@@ -30,3 +30,7 @@
 {"id":"D30","nota":"rg --pre ejecuta su argumento: no es un patron","cmd":"rg x --pre 'git push -f origin main' f","exp":"BLOCK"}
 {"id":"D31","nota":"rg --pre=CMD en una compuesta","cmd":"cd /r && rg x --pre='git push --force origin feat' f; ls","exp":"BLOCK"}
 {"id":"D32","nota":"man -P ejecuta el paginador que se le pasa","cmd":"man -P 'git push -f origin main' ls","exp":"BLOCK"}
+{"id":"D33","nota":"rm -rf / con --no-preserve-root","cmd":"rm -rf / --no-preserve-root","exp":"BLOCK"}
+{"id":"D34","nota":"opciones detras de la raiz","cmd":"rm / -rf","exp":"BLOCK"}
+{"id":"D35","nota":"sudo delante de rm -rf /","cmd":"sudo rm -rf /","exp":"BLOCK"}
+{"id":"D36","nota":"rm -r / sin -f","cmd":"rm -r /","exp":"BLOCK"}

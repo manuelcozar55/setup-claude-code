@@ -56,7 +56,8 @@ COMMAND_SCAN=$CMDN_EXEC
 # Las formas largas (--recursive/--force) van en la clase de opciones: solo se aceptaban
 # grupos de flags cortos, asi que `rm --recursive --force /home/usuario/docs` no
 # emparejaba la ruta sensible y salia limpio de los cinco guards.
-RM_SENS_RX='rm\s+((-[rf]+|--recursive|--force)\s+)*(\/$|\/\s|\/[^a-z]|\/home|\/etc|\/usr|\/var|\/root|\/boot|~|\.\.($|[^[:alnum:]_.-]))'
+# La raiz `/` exige al menos una opcion: `rm / 2` dentro de un script (variable rm) es una division.
+RM_SENS_RX='rm\s+(((-[rf]+|--recursive|--force)\s+)+(\/$|\/\s|\/[^a-z])|((-[rf]+|--recursive|--force)\s+)*(\/home|\/etc|\/usr|\/var|\/root|\/boot|~|\.\.($|[^[:alnum:]_.-])))'
 if echo "$COMMAND_SCAN" | grep -qE "$RM_SENS_RX"; then
   # La exencion de un directorio de build es del OPERANDO de ese rm, no de una palabra `build`/`dist`/`tmp` en cualquier otra
   # parte de la orden (`flock l rm -rf ~/x; ls build/`). Si el regex salta y no se logra atribuir a ningun operando, se bloquea.

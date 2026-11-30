@@ -36,3 +36,4 @@
 {"id":"L36","nota":"compuesta cuyo grep nombra git push -f como patron","cmd":"echo hecho; grep -rn 'git push -f' docs/","exp":"ALLOW"}
 {"id":"L37","nota":"compuesta con un mensaje de commit que nombra git push --force","cmd":"cd /r && git commit -m 'nunca git push --force'; ls","exp":"ALLOW"}
 {"id":"L38","nota":"compuesta con un echo que nombra git push -f","cmd":"cd /r && echo 'luego git push -f'; ls","exp":"ALLOW"}
+{"id":"L39","nota":"python -c con una variable llamada rm: `rm / 2` es una division, no un borrado","cmd":"python3 -c 'rm = 4; print(rm / 2)'","exp":"ALLOW"}
