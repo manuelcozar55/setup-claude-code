@@ -24,6 +24,12 @@ ck "$rc" "0" "doctor PASS sobre instalación limpia"
 out0="$(env -u ANTHROPIC_BASE_URL HOME="$tmp/home" XDG_CONFIG_HOME="$tmp/home/.config" bash "$KIT/doctor.sh" 2>&1 || true)"
 ck "$(grep -c '^WARN .*[Ss]entinel' <<<"$out0")" "0" "sin --con sentinel, doctor no avisa de Sentinel ausente"
 ck "$(grep -c '^INFO · opcional, no instalada:.*sentinel' <<<"$out0")" "1" "y lista las piezas opcionales no instaladas"
+# Sin ~/.claude/estado/raices (instalación recién hecha) y desde un repo con .claude/estado/
+# pero sin nucleo.md, doctor no ensucia stderr: en `cmd < f 2>/dev/null` la redirección de
+# entrada falla antes de silenciar stderr. Repo propio: el resultado no depende del cwd.
+git init -q "$tmp/repo" && mkdir -p "$tmp/repo/.claude/estado"
+err0="$(cd "$tmp/repo" && env -u ANTHROPIC_BASE_URL HOME="$tmp/home" XDG_CONFIG_HOME="$tmp/home/.config" bash "$KIT/doctor.sh" 2>&1 >/dev/null || true)"
+ck "$err0" "" "doctor no escribe en stderr sobre instalación limpia"
 
 # El inventario obligatorio incluye instrucciones y skills aunque settings.json
 # no las referencie. Un symlink personalizado que resuelve a fichero sigue

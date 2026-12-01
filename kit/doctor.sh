@@ -573,8 +573,8 @@ if [ -n "$estado_raiz" ] && [ -d "$estado_raiz/.claude/estado" ]; then
   if [ "${informes_kb:-0}" -gt $((informes_mb * 1024)) ]; then
     warn "$estado_raiz/.claude/estado/informes/ pesa $((informes_kb / 1024)) MB (> $informes_mb MB): archiva o borra los informes que ya no hagan falta"
   fi
-  nuc_bytes="$(wc -c < "$estado_raiz/.claude/estado/nucleo.md" 2>/dev/null | tr -d ' ')"
-  case "$nuc_tope$nuc_bytes" in *[!0-9]*|'') ;; *)
+  nuc_bytes="$(wc -c 2>/dev/null < "$estado_raiz/.claude/estado/nucleo.md" | tr -d ' ')"
+  case "${nuc_tope:-x}${nuc_bytes:-x}" in *[!0-9]*) ;; *)
     if [ "$nuc_bytes" -gt "$nuc_tope" ]; then
       warn "$estado_raiz/.claude/estado/nucleo.md pesa $nuc_bytes B (> NUCLEO_TOPE $nuc_tope): se recorta al inyectarlo y pierdes la cola; cierra lo hecho a diario.md con handoff"
     fi ;;
@@ -591,7 +591,7 @@ case "$nuc_tope" in ''|*[!0-9]*) ;; *)
     while IFS= read -r r; do
       case $r in /*) ;; *) continue ;; esac
       d="$(nucleo_estado_leer "$r" 2>/dev/null)" && [ -f "$d/nucleo.md" ] && echo "$d/nucleo.md"
-    done < "$CLAUDE_HOME/estado/raices" 2>/dev/null
+    done 2>/dev/null < "$CLAUDE_HOME/estado/raices"
   )"
   nuc_pesados="$(printf '%s\n' "$nuc_pesados" | sort -u | while IFS= read -r f; do
     [ -n "$f" ] || continue
