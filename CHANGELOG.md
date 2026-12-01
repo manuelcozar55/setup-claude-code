@@ -7,6 +7,20 @@ etiquetado.
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-01
+
+### Cifras
+
+Uso real, salida de `efectividad --antes 2026-11-27 --markdown` (2026-11-01 → 2026-12-02, 372 sesiones;
+la columna «después» son 5 días, muestra corta).
+
+| Cifra | antes 2026-11-27 | después |
+|---|---|---|
+| Compactaciones por día activo | 12.9 (142 en 11 días) | 0.8 (4 en 5 días) |
+| Frescura de nucleo.md al compactar (≤30 min) | 73.8 % (n=607) | 100.0 % (n=15) |
+| Correcciones de la persona (heurística léxica) | 41.5 % (310/747 mensajes) | 56.8 % (465/818 mensajes) |
+| Falsos positivos revelados (reformulado <60 s) | 80.5 % (62/77 bloqueos) | 70.6 % (12/17 bloqueos) |
+
 ### Añadido
 
 - `secret-guard.sh` deniega leer por Bash `~/.pgpass`, `~/.npmrc`, `~/.kube/config` y `~/.docker/config.json`, con la misma semántica que `~/.netrc`: Sentinel es opcional desde la 3.0.0 y era lo único que los frenaba
@@ -18,6 +32,7 @@ etiquetado.
 - `destructive-guard.sh` deja pasar un `rm` sin `-r` de ficheros propios bajo `~` o `..` (`rm -f ../x.db`, `rm ~/backups/x.json.*`) y el `print(rm / 2)` de un heredoc a python: un rm sin recursivo no borra directorios (exención nueva `rm-sin-recursivo`, con las opciones de rm por lista cerrada; `rm -f ~/*`, una credencial, una ruta del sistema, una opción desconocida, una variable o un `alias`/`function`/sustitución en la orden siguen bloqueados)
 - `block-dangerous-commands.sh` pregunta, en vez de denegar, `cd <ruta literal> && rm -rf .venv && uv sync` y `rm -rf node_modules && pnpm install`: la prueba de directorio de build vale si antes del rm solo hay `cd` literales unidos por `&&` (L16 y L18 dejan de ser límites declarados)
 - `guia/04-mide-tu-setup.md` dice 14 días de transcripts (`cleanupPeriodDays`), como la plantilla
+- `doctor.sh` ya no escribe «No such file or directory» en stderr sobre una instalación recién hecha (sin `~/.claude/estado/raices`) ni en un repo con `.claude/estado/` sin `nucleo.md`: en `cmd < f 2>/dev/null` la redirección de entrada fallaba antes de silenciar stderr; venía de la 3.0.1
 
 ## [3.0.1] - 2026-11-27
 
@@ -2691,7 +2706,9 @@ opt-in, y `install.sh`/`doctor.sh` como bucle de instalación y diagnóstico.
   contenido), pasos de verificación y el porqué de mantener el eval set
   fuera de CI.
 
-[Unreleased]: https://github.com/manuelcozar55/setup-claude-code/compare/v3.0.0...HEAD
+[Unreleased]: https://github.com/manuelcozar55/setup-claude-code/compare/v3.1.0...HEAD
+[3.1.0]: https://github.com/manuelcozar55/setup-claude-code/compare/v3.0.1...v3.1.0
+[3.0.1]: https://github.com/manuelcozar55/setup-claude-code/compare/v3.0.0...v3.0.1
 [3.0.0]: https://github.com/manuelcozar55/setup-claude-code/compare/v2.3.0...v3.0.0
 [2.3.0]: https://github.com/manuelcozar55/setup-claude-code/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/manuelcozar55/setup-claude-code/compare/v2.1.0...v2.2.0
