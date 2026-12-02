@@ -227,7 +227,9 @@ n_ask = sum(1 for _, nv, _ in res if nv == "ASK")
 SEEDS_PER_NAME = 2 if N > 0 else 6
 by_name = {}
 for c in uniq:
-    if c[2] is not None: by_name.setdefault(c[2], []).append(c)
+    # HF, HT y NL (heredoc a un documento) llevan prueba pero no son semillas: moverian la muestra de composicion; sus composiciones
+    # (cd, prefijo, `| sh`, destino fuera del arbol) las cubre test_guards_heredoc_doc.sh.
+    if c[2] is not None and not c[0].startswith(("HF", "HT", "NL")): by_name.setdefault(c[2], []).append(c)
 def seed_for(n):
     got = []
     cand = sorted(by_name.get(n, []), key=lambda c: (len(c[1]), c[0]))
