@@ -57,7 +57,7 @@ Para usarlo, abre `claude` como siempre.
 No se instalan por defecto. Se piden con `bash kit/install.sh --con <pieza>[,<pieza>…]`:
 `sentinel` (un guard más, sobre cualquier herramienta), `cockpit` (lanzador `scc` con `/handoff` y Dock de agentes),
 `esenciales` (plugin de skills), `revisores` (los agentes `silent-failure-hunter` y `pr-test-analyzer`), `skills-extra` (`retro` y
-`verification-before-completion`) y `nudge` (avisos de contexto). Cada una se explica en [`OPERAR.md`](kit/docs/OPERAR.md) (sección «Piezas opcionales»).
+`verification-before-completion`), `nudge` (avisos de contexto) y `sandbox` (clave `sandbox` estricta en `settings.json`; corta `git push` por SSH y la red privada, lee la advertencia de [`OPERAR.md`](kit/docs/OPERAR.md)). Cada una se explica en [`OPERAR.md`](kit/docs/OPERAR.md) (sección «Piezas opcionales»).
 Una actualización no quita lo que ya tenías instalado y te dice cómo quitarlo.
 
 ## Requisitos
@@ -84,5 +84,5 @@ Conserva lo que modificaste y deshace en `settings.json` solo lo que el kit aña
 - [`SECURITY.md`](SECURITY.md): qué protegen los guards y qué no.
 
 Si recibiste el paquete por transferencia, [`ENTREGA.md`](ENTREGA.md) explica cómo verificar su integridad.
-Para contribuir: [`CONTRIBUTING.md`](CONTRIBUTING.md) (`make test`, `kit/` tiene 68 suites).
+Para contribuir: [`CONTRIBUTING.md`](CONTRIBUTING.md) (`make test`, `kit/` tiene 69 suites).
 El conjunto de evals (23 tareas) llama al modelo y cuesta dinero: no corre solo; `make evals-dryrun` dice cuántas llamadas haría.

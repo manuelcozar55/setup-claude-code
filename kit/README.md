@@ -24,7 +24,7 @@ Cubre desde los **guards** que bloquean antes de que el modelo actúe hasta el e
 Linux o WSL2. Desde la raíz del clon, `bash kit/install.sh` instala el núcleo (idempotente, con
 backup) y acaba con el veredicto de `doctor.sh` (`bash kit/doctor.sh` lo repite con el detalle: sale 0 solo sin ningún `FAIL`).
 Las piezas opcionales se piden con `bash kit/install.sh --con <pieza>[,<pieza>…]`: `sentinel`, `cockpit`, `esenciales`, `revisores`,
-`skills-extra`, `nudge`. Primer día guiado en
+`skills-extra`, `nudge`, `sandbox`. Primer día guiado en
 [`docs/10-onboarding.md`](docs/10-onboarding.md). (`make bootstrap` añade la suite y es para quien desarrolla este repo, no para usar el kit.) El procedimiento completo
 —a mano, venv de tools, plugins, Capa 2 y desinstalar— está solo en [`docs/02-install.md`](docs/02-install.md).
 
@@ -37,7 +37,7 @@ Las piezas opcionales se piden con `bash kit/install.sh --con <pieza>[,<pieza>�
 | `claude/agents/` | 7 agentes (`deep-worker`, `code-reviewer`, `security-reviewer`, `code-explorer`, `quick-checker`, `pr-test-analyzer`, `silent-failure-hunter`; los dos últimos solo con `--con revisores`) | orquestación con tiering de modelo por tarea |
 | `sentinel/` | `sentinel_preflight.py` (opcional: `--con sentinel`) | el motor de políticas `PreToolUse` que decide allow/warn/deny |
 | `install.sh` · `doctor.sh` · `scan-secrets.sh` | scripts de instalación y verificación | instalar sin pisar nada, diagnosticar con evidencia, cerrar la puerta de secretos |
-| `test/` | regresión de guards, instalador y Capa 2 de secretos, en bash puro | `test/test_guards.sh`, `test/test_guards_falsifiability.sh`, `test/test_secret_content_gitleaks.sh` y el resto: 68 suites, todas en `make test` |
+| `test/` | regresión de guards, instalador y Capa 2 de secretos, en bash puro | `test/test_guards.sh`, `test/test_guards_falsifiability.sh`, `test/test_secret_content_gitleaks.sh` y el resto: 69 suites, todas en `make test` |
 | `claude/skills/` · `mods/cockpit/` | las 3 skills del método (`install.sh` copia `deep-change` a `~/.claude/skills/`; `retro` y `verification-before-completion` con `--con skills-extra`) y el mod de traspaso de sesión (`--con cockpit`; lo carga el lanzador `scc`) | llevar la forma de trabajar, no solo los guards; ver `docs/12-metodologia.md` |
 | `evals/` | 23 tareas reales (10 positivas / 10 negativas / 3 de resultado), brazo de control (`ARM=off`), historico (opt-in, no corre en `test/`, cuesta llamadas reales a `claude -p`) | medir si el harness **sirve**, no solo si el agente pasa — ver [`evals/README.md`](evals/README.md) |
 | `docs/` | 14 documentos, del mapa (`01`) al onboarding (`10`), el cockpit (`11`), la metodología (`12`), la memoria (`13`), cómo operar (`OPERAR`) y el mapa generado de piezas (`MAPA`); todos en el índice de abajo | el mapa mental y el "cómo" de cada pieza, con enlaces a terceros |

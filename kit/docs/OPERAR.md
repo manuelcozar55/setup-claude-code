@@ -55,10 +55,25 @@ que existe se tratan como siempre (la lista no quita nada), y `hooks/<nombre>` e
 ## Piezas opcionales: pedirlas y quitarlas
 
 El kit instala por defecto solo el núcleo. Lo demás se pide con `bash kit/install.sh --con <pieza>[,<pieza>…]`:
-`sentinel`, `cockpit`, `esenciales`, `revisores`, `skills-extra` y `nudge` (qué trae cada una: [MAPA.md](MAPA.md)).
+`sentinel`, `cockpit`, `esenciales`, `revisores`, `skills-extra`, `nudge` y `sandbox` (qué trae cada una: [MAPA.md](MAPA.md); la última, abajo).
 Una actualización nunca quita en silencio lo que ya tenías: lo conserva y lo dice con la orden para quitarlo.
 Para quitar una sola pieza: `bash uninstall.sh --kit --pieza <pieza> --apply` (sin `--apply` es un simulacro).
 `bash kit/doctor.sh` lista las que faltan como `INFO · opcional, no instalada`, nunca como `WARN`.
+
+### La pieza `sandbox`
+
+`bash kit/install.sh --con sandbox` añade a `settings.json` una clave `sandbox` estricta (plantilla en `kit/sandbox/sandbox.json`,
+copia en `~/.claude/scc/sandbox/`): sandbox del sistema operativo para las órdenes de shell, sin escape a órdenes sin sandbox, sin
+arrancar si no puede activarse (`failIfUnavailable`), red solo a GitHub, PyPI y npm, y sin acceso a `~/.ssh`, `~/.aws`, `~/.gnupg`
+ni a los tokens habituales del entorno. No es por defecto porque **corta `git push` por SSH y la red privada** (VPN, hosts internos,
+GitLab propio): quien lo necesite amplía `sandbox.network.allowedDomains` en su `settings.json`, o no la pide.
+
+- **Tu clave `sandbox` no se pisa**: si `settings.json` ya tiene una, distinta, se conserva y el instalador lo dice; en modo plan
+  (`--plan`, o un `CLAUDE_HOME` que es un repo con remoto) ves la clave como añadida antes de escribir nada.
+- **Dependencias de sistema**: Linux necesita `bubblewrap` y `socat`. El kit no las instala: `doctor.sh` dice si el sandbox está activo
+  (`PASS · sandbox activo`) y qué le falta (`WARN`: dependencias ausentes, `failIfUnavailable` o `allowUnsandboxedCommands` sin fijar).
+- Para quitarla: `bash uninstall.sh --kit --pieza sandbox --apply`; solo retira la clave si sigue siendo la del kit.
+- Los guards del kit no sustituyen al sandbox ni al revés: los guards leen el texto de la orden; el sandbox limita lo que el proceso puede hacer.
 
 ## El aviso de contexto me molesta
 
