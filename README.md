@@ -81,6 +81,7 @@ Conserva lo que modificaste y deshace en `settings.json` solo lo que el kit aña
 - [`kit/docs/10-onboarding.md`](kit/docs/10-onboarding.md): primer día, paso a paso.
 - [`kit/docs/OPERAR.md`](kit/docs/OPERAR.md): qué hacer cuando una orden legítima se bloquea, qué hace el kit solo, costes, actualizar.
 - [`kit/docs/MAPA.md`](kit/docs/MAPA.md): qué hace cada hook, agente, skill y variable, y cómo se apaga.
+- [`kit/docs/14-capas.md`](kit/docs/14-capas.md): las capas (scc, capa-ia, mando): qué hace cada una, en qué orden se instalan y quién gana ante un solape.
 - [`SECURITY.md`](SECURITY.md): qué protegen los guards y qué no.
 
 Si recibiste el paquete por transferencia, [`ENTREGA.md`](ENTREGA.md) explica cómo verificar su integridad.

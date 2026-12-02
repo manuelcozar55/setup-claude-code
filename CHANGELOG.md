@@ -10,6 +10,7 @@ etiquetado.
 ### Añadido
 
 - Pieza opcional `sandbox` (`install.sh --con sandbox`): fusiona en `settings.json` una clave `sandbox` estricta (`kit/sandbox/sandbox.json`) sin pisar una que ya tengas, y avisa de que corta `git push` por SSH y la red privada. `doctor.sh` dice si el sandbox está activo y qué le falta (`bwrap`, `socat`, `failIfUnavailable`); el kit no instala nada del sistema. `uninstall.sh --kit --pieza sandbox` solo retira la clave si sigue siendo la del kit. Tests: `test_install_sandbox.sh`.
+- `kit/docs/14-capas.md`: qué hace cada capa (scc, capa-ia, mando), en qué orden se instalan y quién gana ante un solape.
 
 ## [3.1.0] - 2026-12-01
 

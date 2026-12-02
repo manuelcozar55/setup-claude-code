@@ -40,7 +40,7 @@ Las piezas opcionales se piden con `bash kit/install.sh --con <pieza>[,<pieza>�
 | `test/` | regresión de guards, instalador y Capa 2 de secretos, en bash puro | `test/test_guards.sh`, `test/test_guards_falsifiability.sh`, `test/test_secret_content_gitleaks.sh` y el resto: 69 suites, todas en `make test` |
 | `claude/skills/` · `mods/cockpit/` | las 3 skills del método (`install.sh` copia `deep-change` a `~/.claude/skills/`; `retro` y `verification-before-completion` con `--con skills-extra`) y el mod de traspaso de sesión (`--con cockpit`; lo carga el lanzador `scc`) | llevar la forma de trabajar, no solo los guards; ver `docs/12-metodologia.md` |
 | `evals/` | 23 tareas reales (10 positivas / 10 negativas / 3 de resultado), brazo de control (`ARM=off`), historico (opt-in, no corre en `test/`, cuesta llamadas reales a `claude -p`) | medir si el harness **sirve**, no solo si el agente pasa — ver [`evals/README.md`](evals/README.md) |
-| `docs/` | 14 documentos, del mapa (`01`) al onboarding (`10`), el cockpit (`11`), la metodología (`12`), la memoria (`13`), cómo operar (`OPERAR`) y el mapa generado de piezas (`MAPA`); todos en el índice de abajo | el mapa mental y el "cómo" de cada pieza, con enlaces a terceros |
+| `docs/` | 15 documentos, del mapa (`01`) al onboarding (`10`), el cockpit (`11`), la metodología (`12`), la memoria (`13`), las capas (`14`), cómo operar (`OPERAR`) y el mapa generado de piezas (`MAPA`); todos en el índice de abajo | el mapa mental y el "cómo" de cada pieza, con enlaces a terceros |
 
 ## Cómo funciona
 
@@ -89,6 +89,7 @@ El kit no redistribuye binarios de terceros, solo los documenta y los cablea con
 | [`docs/11-cockpit.md`](docs/11-cockpit.md) | el mod `cockpit` (opcional): `/handoff`, Agent Dock y `scc` |
 | [`docs/12-metodologia.md`](docs/12-metodologia.md) | el método en una página: `/deep-change`, estado automático y verificación |
 | [`docs/13-memoria.md`](docs/13-memoria.md) | la memoria compartida y `recuerda` |
+| [`docs/14-capas.md`](docs/14-capas.md) | scc, capa-ia y mando: qué hace cada capa, orden de instalación y quién gana ante un solape |
 | [`docs/OPERAR.md`](docs/OPERAR.md) | qué hacer cuando algo estorba o falla, actualizar, desinstalar, costes |
 | [`docs/MAPA.md`](docs/MAPA.md) | qué hace cada hook, agente, skill y variable, y cómo se apaga (generado) |
 | [`docs/guia/`](docs/guia/00-ruta-7-dias.md) | trabajar bien tras instalar: ruta de 7 días, el porqué con cifras medidas, una sesión real, antipatrones, mídete y qué borrar de la plantilla |
