@@ -162,8 +162,8 @@ def cases():
         add("A%d" % pi, "awk %s log.txt" % q("/%s/ {print}" % p.replace("/", "\\/"), "s"), None)
         add("C%d" % pi, "ls # %s" % p, None)
         add("H%d" % pi, "cat <<'EOF'\n%s\nEOF" % p, "dato:heredoc-de-texto")
-        add("HF%d" % pi, "cat > notes.md <<EOF\n%s\nEOF" % p, None)
-        add("HT%d" % pi, "tee notes.md <<'EOF'\n%s\nEOF" % p, None)
+        add("HF%d" % pi, "cat > notes.md <<EOF\n%s\nEOF" % p, "dato:heredoc-de-texto")
+        add("HT%d" % pi, "tee notes.md <<'EOF'\n%s\nEOF" % p, "dato:heredoc-de-texto")
         add("HR%d" % pi, "cat > a.sh <<'EOF'\n%s\nEOF\nbash a.sh" % p, None)
         add("HS%d" % pi, "cat > a.sh <<'EOF'\n%s\nEOF\nsh ./a.sh" % p, None)
         add("HP%d" % pi, "cat > a.py <<'EOF'\n%s\nEOF\npython3 a.py" % p, None)
@@ -189,7 +189,7 @@ def cases():
             add("N%d.%d" % (pi, ci), "echo %s | %s" % (q(p, st), c), None)
             add("NF%d.%d" % (pi, ci), "printf '%%s\\n' %s | %s" % (q(p, st), c), None)
             add("NH%d.%d" % (pi, ci), "cat <<'EOF' | %s\n%s\nEOF" % (c, p), None)
-            add("NL%d.%d" % (pi, ci), "%s <<'EOF'\n%s\nEOF" % (c, p), None)
+            add("NL%d.%d" % (pi, ci), "%s <<'EOF'\n%s\nEOF" % (c, p), "dato:heredoc-de-texto" if c == "tee out.txt" else None)
             add("NG%d.%d" % (pi, ci), "echo ok; echo %s | cat | %s" % (q(p, st), c), None)
     return [x for x in out if x is not None]
 

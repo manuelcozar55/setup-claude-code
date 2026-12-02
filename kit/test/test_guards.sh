@@ -725,7 +725,10 @@ expect "destructive: rm forma larga en /home denegado" "$(run_destructive 'rm --
 # entrecomillado y sin pipe es texto; en cualquier otra forma (sin comillas, a un shell, con `;`/`&&`, sin cierre) sigue valiendo.
 run_destructive_jq() { jq -nc --arg c "$1" '{tool_name:"Bash",tool_input:{command:$c}}' | CC_BLOCK_LOG="$GUARDS_TEST_HOME/blocked.log" bash "$KIT/claude/hooks/destructive-guard.sh" 2>&1; }
 NL=$'\n'
-expect "destructive: heredoc a fichero con rm -rf: quinta vuelta, escribir un texto ya no se prueba como dato (base)"  "$(run_destructive_jq "cat > informe.md <<'EOF'${NL}no usar rm -rf ~ ni find . -delete${NL}EOF")" BLOCK
+# Un heredoc a un documento relativo (.md/.txt, primera orden de la linea) vuelve a ser texto (fix/heredoc-a-doc-como-dato); a un .sh o
+# a una ruta fuera del arbol sigue valiendo el veredicto de la base (la lista completa, en test_guards_heredoc_doc.sh).
+expect "destructive: heredoc a un .md relativo con rm -rf NO denegado (el cuerpo es prosa)"  "$(run_destructive_jq "cat > informe.md <<'EOF'${NL}no usar rm -rf ~ ni find . -delete${NL}EOF")" ALLOW
+expect "destructive: heredoc a un .sh con rm -rf denegado (el fichero se puede ejecutar)"  "$(run_destructive_jq "cat > informe.sh <<'EOF'${NL}no usar rm -rf ~ ni find . -delete${NL}EOF")" BLOCK
 expect "destructive: heredoc de texto sin fichero con rm -rf NO denegado"  "$(run_destructive_jq "cat <<'EOF'${NL}no usar rm -rf ~ ni find . -delete${NL}EOF")" ALLOW
 # Cuarta vuelta (cambio de especificacion declarado): la prueba de dato solo vale en contexto cerrado, una sola tuberia. Con una
 # orden mas en otra linea el texto escrito podria consumirla (`cat > a.sh <<EOF`...`sh a.sh`): vuelve el veredicto de la base.
@@ -2035,7 +2038,7 @@ bdc "sql: compuesta con python -c sigue preguntando"             "cd /x && pytho
 bdc "sql: compuesta con heredoc a psql sigue preguntando"        $'cd /x && cat <<\'E\' | psql\nDROP DATABASE d;\nE' ask
 bdc "sql: compuesta que escribe un fichero y lo ejecuta pregunta" "echo 'DROP TABLE t' > a.sh; bash a.sh" ask
 bdc "sql: compuesta con docker exec psql sigue preguntando"      "cd /x && docker exec db psql -c 'TRUNCATE TABLE t'" ask
-r=$(jq -nc --arg c $'cat >> d.md <<\'E\'\nnota: DROP TABLE\nE' '{tool_name:"Bash",tool_input:{command:$c}}' | HOME="$GUARDS_TEST_HOME" bash "$KIT/claude/hooks/block-dangerous-commands.sh" | jq -r '.hookSpecificOutput.permissionDecisionReason // empty')
+r=$(jq -nc --arg c $'cat >> d.sql <<\'E\'\nnota: DROP TABLE\nE' '{tool_name:"Bash",tool_input:{command:$c}}' | HOME="$GUARDS_TEST_HOME" bash "$KIT/claude/hooks/block-dangerous-commands.sh" | jq -r '.hookSpecificOutput.permissionDecisionReason // empty')
 [[ $r == *'herramienta Write'* ]] && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL: sql: el texto escrito a un fichero apunta a la herramienta Write"; }
 
 # Asiento desatendido (OpenRig): nadie contesta un `ask`, y un hook que pregunta gana al modo auto: el asiento se quedaba parado
