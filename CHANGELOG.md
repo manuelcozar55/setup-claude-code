@@ -7,6 +7,17 @@ etiquetado.
 
 ## [Unreleased]
 
+### Añadido
+
+- Cockpit: el Agent Dock marca `● LIVE` mientras queda trabajo en segundo plano (un shell con `run_in_background`, Ctrl+B o el que el timeout pasa a fondo, un `Monitor`), con su sección «En segundo plano»; sale con `TaskStop` o cuando la lista de trabajo en vuelo que traen `Stop`/`SubagentStop` ya no lo nombra
+- Cockpit: cada agente sale en cuanto se lanza (`agent.spawn`) y su fila lleva modelo y tokens; un subagente en `waiting` dice qué tarea de fondo espera
+
+### Arreglado
+
+- Cockpit: un agente que sale del registro tras terminar conserva cómo acabó (hecho, falló, detenido), según el parte que recibe el padre (`agent.report`), en vez de quedar «sin confirmar»
+- Cockpit: un agente que escribe una respuesta larga sin llamar herramientas ya no se marca parado mientras crecen sus tokens
+- Cockpit: el sondeo de agentes fusiona dentro de la escritura y ya no pisa una llamada, un lanzamiento o un parte que llegue mientras lee la lista
+
 ## [3.1.0] - 2026-12-01
 
 ### Cifras

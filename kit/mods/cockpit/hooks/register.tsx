@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, ModelCompleteResult, PromptSubmitInput, Register } from 'claude-code'
 
-import type { AgentRow, Autosave, Cache, Ctx, Estado, Handoff, TaskRow, Turn } from '../types'
+import type { AgentRow, Autosave, BgRow, Cache, Ctx, Estado, Handoff, TaskRow, Turn } from '../types'
 
 const DOCK = 'cockpit'
 const isSimple = atom({ plugin: 'cockpit', key: 'isSimple' } as const, false)
@@ -10,6 +10,7 @@ const ctx = atom({ plugin: 'cockpit', key: 'ctx' } as const, null as Ctx | null)
 const cache = atom({ plugin: 'cockpit', key: 'cache' } as const, { lastAt: 0, ttlMs: 5 * 60_000, cold: 0, turns: 0 } as Cache)
 const warned = atom({ plugin: 'cockpit', key: 'warned' } as const, 0)
 const agents = atom({ plugin: 'cockpit', key: 'agents' } as const, [] as AgentRow[])
+const background = atom({ plugin: 'cockpit', key: 'background' } as const, [] as BgRow[])
 const tasks = atom({ plugin: 'cockpit', key: 'tasks' } as const, [] as TaskRow[])
 const summary = atom({ plugin: 'cockpit', key: 'summary' } as const, '')
 const handoff = atom({ plugin: 'cockpit', key: 'handoff' } as const, { phase: 'idle' } as Handoff)
@@ -304,40 +305,94 @@ const lastCall = new Map<string, { what: string; at: number }>()
 // Tool calls running now, by agent id. A call is activity until it returns: a four-minute
 // `make test` was read as a stall, since the stall clock only knew when the call began.
 const inFlight = new Map<string, number>()
+// Ids the registry has listed at least once: a row from agent.spawn that it has not listed yet is not «gone».
+const listed = new Set<string>()
+const SPAWN_GRACE_MS = 30_000
 let lastIdleTick = 0
+const STARTING = 'arrancando…'
+const firstLine = (s: string) => (s.split('\n')[0] ?? '').trim().slice(0, 140)
+// `claude-haiku-4-5-20251001` → `haiku`: the family is what the person tells apart in a row.
+const shortModel = (id: string | undefined) => (id ? (/opus|sonnet|haiku|fable/i.exec(id)?.[0].toLowerCase() ?? id.replace(/^claude-/, '').slice(0, 12)) : undefined)
 async function syncAgents($: $) {
   const list = await $.agent.list()
   const t = await $.clock.now()
-  const rows = await read($, agents)
-  const seen = new Set(list.map(a => a.id))
-  const next = rows.map(r => (seen.has(r.id) || DONE.has(r.status) ? r : { ...r, status: 'unknown', endedAt: t }))
-  for (const a of list) {
-    const i = next.findIndex(r => r.id === a.id)
-    const prev = i < 0 ? undefined : next[i]
-    const call = lastCall.get(a.id)
-    const row: AgentRow = {
-      id: a.id,
-      description: a.description,
-      type: a.type,
-      status: a.status,
-      startedAt: prev?.startedAt ?? t,
-      lastActiveAt: inFlight.get(a.id) ? t : Math.max(prev?.lastActiveAt ?? t, call?.at ?? 0),
-      endedAt: DONE.has(a.status) ? (prev?.endedAt ?? t) : undefined,
-      activity: call?.what ?? prev?.activity ?? 'arrancando…',
+  // Merged inside the write, against the rows as they stand now: a tool.call, a spawn or a report that landed while
+  // the list was being read is kept, not overwritten by a copy read before the await.
+  await update($, agents, rows => {
+    const seen = new Set(list.map(a => a.id))
+    for (const id of seen) listed.add(id)
+    // Gone from the registry: the status its report gave (agent.report), else unconfirmed once it had been listed
+    // or its spawn is past the grace.
+    const isGone = (r: AgentRow) => !seen.has(r.id) && !DONE.has(r.status) && (r.outcome !== undefined || listed.has(r.id) || t - r.startedAt >= SPAWN_GRACE_MS)
+    const next = rows.map(r => (isGone(r) ? { ...r, status: r.outcome ?? 'unknown', endedAt: t } : r))
+    for (const a of list) {
+      const i = next.findIndex(r => r.id === a.id)
+      const prev = i < 0 ? undefined : next[i]
+      const call = lastCall.get(a.id)
+      // A long answer calls no tool for minutes: tokens that grew or a new request are activity too, so it is not «parado».
+      const isMoving = (prev?.tokens !== undefined && a.tokenCount > prev.tokens) || (a.lastRequest !== undefined && a.lastRequest.at !== prev?.lastRequestAt)
+      // Read defensively: an older engine, or a teammate in a pane of its own, may leave these out.
+      const label = firstLine(a.label ?? '')
+      const row: AgentRow = {
+        id: a.id,
+        description: a.description,
+        type: a.type,
+        status: a.status,
+        startedAt: prev?.startedAt ?? t,
+        lastActiveAt: inFlight.get(a.id) || isMoving ? t : Math.max(prev?.lastActiveAt ?? t, call?.at ?? 0),
+        endedAt: DONE.has(a.status) ? (prev?.endedAt ?? t) : undefined,
+        // Its last tool call; before the first, its own progress summary when it has one.
+        activity: call?.what ?? (prev && prev.activity !== STARTING ? prev.activity : undefined) ?? (label && label !== a.description ? label : STARTING),
+        // A resumed agent (done, now running again) starts a new run: its previous outcome no longer applies. A report
+        // that lands while the registry still lists the agent as running keeps its outcome.
+        outcome: prev && DONE.has(prev.status) && !DONE.has(a.status) ? undefined : prev?.outcome,
+        model: shortModel(a.model) ?? prev?.model,
+        tokens: a.tokenCount ?? prev?.tokens,
+        lastRequestAt: a.lastRequest?.at ?? prev?.lastRequestAt,
+      }
+      if (i < 0) next.push(row)
+      else next[i] = row
     }
-    if (i < 0) next.push(row)
-    else next[i] = row
-  }
-  // Every agent of the session stays listed: the pane scrolls, and dropping old rows renumbered the T<n>.
-  // shortcut: unbounded in a session; cap it again if a session ever reaches thousands of agents.
-  if (JSON.stringify(next) !== JSON.stringify(rows)) await update($, agents, () => next)
+    // Every agent of the session stays listed: the pane scrolls, and dropping old rows renumbered the T<n>.
+    // shortcut: unbounded in a session; cap it again if a session ever reaches thousands of agents.
+    return JSON.stringify(next) === JSON.stringify(rows) ? rows : next
+  })
   softEstado($)
-  const isBusy = (await read($, turn)).isRunning || next.some(r => !DONE.has(r.status)) || (await read($, handoff)).phase === 'working'
+  const [rows, bg] = await Promise.all([read($, agents), read($, background)])
+  const isBusy = (await read($, turn)).isRunning || bg.length > 0 || rows.some(r => !DONE.has(r.status)) || (await read($, handoff)).phase === 'working'
   // Busy: tick every poll for timers; idle: every 15 s, enough for the cache countdown.
   if (isBusy || t - lastIdleTick >= 15_000) {
     lastIdleTick = t
     await update($, now, () => t)
   }
+}
+
+// Background work that is not a subagent (shell, monitor, workflow): a turn that ends waiting on it is not idle.
+// It enters at once from the tool's result (Bash's backgroundTaskId, Monitor's taskId) and is settled by the engine's
+// own list of what is in flight, which the Stop and SubagentStop events carry (`background_tasks`).
+async function addBackground($: $, row: Omit<BgRow, 'startedAt'>) {
+  const t = await $.clock.now()
+  const added: BgRow = { ...row, description: firstLine(row.description) || row.type, startedAt: t }
+  await update($, background, rows => (rows.some(r => r.id === row.id) ? rows : [...rows, added]))
+}
+type InFlightTask = { id: string; type: string; description: string; command?: string }
+// `owner` (SubagentStop): the snapshot settles only that agent's rows; the main loop's Stop settles all of them.
+// No snapshot (an engine that leaves it out) reads as nothing in flight: rows that only TaskStop could clear kept LIVE forever.
+async function settleBackground($: $, snapshot: readonly InFlightTask[] | undefined, owner?: string) {
+  const tasks = snapshot ?? []
+  const t = await $.clock.now()
+  const agentIds = new Set((await read($, agents)).map(a => a.id))
+  // Subagents are the agents list's, not this one's.
+  const live = tasks.filter(x => x.type !== 'subagent' && x.type !== 'teammate' && !agentIds.has(x.id))
+  const ids = new Set(live.map(x => x.id))
+  await update($, background, rows => {
+    const kept = rows.filter(r => ids.has(r.id) || (owner !== undefined && r.agentId !== owner))
+    const added = live
+      .filter(x => !rows.some(r => r.id === x.id))
+      .map((x): BgRow => ({ id: x.id, type: x.type, description: firstLine(x.description || x.command || '') || x.type, startedAt: t }))
+    const next = [...kept, ...added]
+    return JSON.stringify(next) === JSON.stringify(rows) ? rows : next
+  })
 }
 
 const NEXT_MAX = 200
@@ -1512,6 +1567,7 @@ export const register: Register = on => {
       if (!clearPending) autonomousEnabled = null
       await update($, turn, t => ({ ...t, mission: keepMission ? t.mission : '', isRunning: false }))
       await update($, agents, () => [])
+      await update($, background, () => [])
       await update($, tasks, () => [])
       await update($, summary, () => '')
       await update($, warned, () => 0)
@@ -1644,6 +1700,70 @@ export const register: Register = on => {
   on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
     const ran = await next(e)
     if (e.agentId === undefined && !ran.deny && !ran.isError && GOAL_COMMAND.test(e.command)) goalSeen = true
+    // run_in_background, Ctrl+B or a timeout that moved it: the command runs on after the call returns.
+    const bgId = !ran.deny && !ran.isError ? ran.result?.backgroundTaskId : undefined
+    if (isAttended && bgId) await addBackground($, { id: bgId, type: 'shell', description: e.description || e.command, agentId: e.agentId })
+    return ran
+  })
+
+  on('tool.call', { tool: 'Monitor' }, async ($, e, next) => {
+    const ran = await next(e)
+    const taskId = !ran.deny && !ran.isError ? ran.result?.taskId : undefined
+    if (isAttended && taskId) await addBackground($, { id: taskId, type: 'monitor', description: e.description || e.command || '', agentId: e.agentId })
+    return ran
+  })
+
+  on('tool.call', { tool: 'TaskStop' }, async ($, e, next) => {
+    const ran = await next(e)
+    const id = e.task_id ?? e.shell_id
+    if (isAttended && id && !ran.deny && !ran.isError) await update($, background, rows => (rows.some(r => r.id === id) ? rows.filter(r => r.id !== id) : rows))
+    return ran
+  })
+
+  // The engine's list of background work in flight, at each turn's end: what ended leaves the Dock here.
+  on('classic.Stop', async ($, e, next) => {
+    if (isAttended) await settleBackground($, e.background_tasks)
+    return next(e)
+  })
+
+  on('classic.SubagentStop', async ($, e, next) => {
+    if (isAttended) await settleBackground($, e.background_tasks, e.agent_id)
+    return next(e)
+  })
+
+  // A subagent's row from the moment it starts, with its description: one that ends before the next poll was never listed.
+  on('agent.spawn', async ($, e, next) => {
+    const ran = await next(e)
+    const id = ran.deny === undefined ? ran.agentId : undefined
+    // A workflow's agents come from the poll: a remote one gets an id no list row ever carries.
+    if (!isAttended || !id || e.workflow) return ran
+    const t = await $.clock.now()
+    const row: AgentRow = { id, description: e.description, type: e.subagentType, status: 'pending', startedAt: t, lastActiveAt: t, activity: STARTING, model: shortModel(ran.model) }
+    // A resume starts a new run: the outcome of the previous one no longer applies, whatever the poll saw in between.
+    await update($, agents, rows =>
+      rows.some(r => r.id === id)
+        ? e.resume
+          ? rows.map(r => (r.id === id ? { ...r, outcome: undefined, endedAt: undefined, lastActiveAt: t, status: DONE.has(r.status) ? 'pending' : r.status } : r))
+          : rows
+        : [...rows, row],
+    )
+    void syncAgents($).catch(() => undefined)
+    return ran
+  })
+
+  // How each run ended, as the engine reports it to the parent: an agent that leaves the registry keeps that status
+  // («Hechos», «falló», «detenido») instead of «sin confirmar». The report is delivered untouched.
+  on('agent.report', async ($, e, next) => {
+    const ran = await next(e)
+    if (!isAttended) return ran
+    const outcome: NonNullable<AgentRow['outcome']> = e.status === 'stopped' ? 'killed' : e.status
+    const t = await $.clock.now()
+    await update($, agents, rows =>
+      rows.some(r => r.id === e.agentId)
+        ? rows.map(r => (r.id === e.agentId ? { ...r, outcome, status: r.status === 'unknown' ? outcome : r.status } : r))
+        : [...rows, { id: e.agentId, description: '', type: e.subagentType, status: outcome, startedAt: t, lastActiveAt: t, endedAt: t, activity: '', outcome }],
+    )
+    void syncAgents($).catch(() => undefined)
     return ran
   })
 
@@ -1855,7 +1975,7 @@ export const register: Register = on => {
   on('ui.render', { component: 'Pane', requestId: DOCK }, async ($, e) => {
     const { Box, Text, Button } = $.ui.resolve(e)
     const cols = Math.max(24, e.props.bodyColumns)
-    const [ag, ts, tn, size, t, isOpen, es, continuityNote, as] = await Promise.all([read($, agents), read($, tasks), read($, turn), read($, team), read($, now), read($, isMissionOpen), read($, estado), read($, continuity), read($, autosave)])
+    const [ag, ts, tn, size, t, isOpen, es, continuityNote, as, bg] = await Promise.all([read($, agents), read($, tasks), read($, turn), read($, team), read($, now), read($, isMissionOpen), read($, estado), read($, continuity), read($, autosave), read($, background)])
     const tick = Math.max(t, tn.startedAt)
     const isStuck = (a: AgentRow) => !DONE.has(a.status) && !HELD.has(a.status) && a.status !== 'pending' && tick - a.lastActiveAt > STUCK_MS
     // Working is the leftover, so a status this code does not know still shows somewhere.
@@ -1863,7 +1983,8 @@ export const register: Register = on => {
     const queued = ag.filter(a => a.status === 'pending')
     const finished = ag.filter(a => a.status === 'completed')
     const stuck = ag.filter(a => isStuck(a) || a.status === 'failed' || a.status === 'killed' || a.status === 'unknown')
-    const isLive = tn.isRunning || working.length > 0 || queued.length > 0
+    // A shell or a monitor still running is work in flight: the turn that waits on it is not idle.
+    const isLive = tn.isRunning || working.length > 0 || queued.length > 0 || bg.length > 0
 
     const missionPct = ts.length
       ? Math.round((ts.filter(x => x.status === 'completed').length / ts.length) * 100)
@@ -1873,13 +1994,14 @@ export const register: Register = on => {
     // live agents add a second line with what they are doing. The 6-space indent is the row's prefix width.
     // Prefix and time never shrink: only the description gives way, so «10m42s» cannot wrap at any width.
     const order = new Map(ag.map((a, i) => [a.id, i]))
+    const tag = (id: string) => `T${(order.get(id) ?? 0) + 1}`
     const INDENT = '      '
     const row = (a: AgentRow, glyph: string, color: string, note?: string) => {
       const isDone = DONE.has(a.status)
       return (
         <Box key={a.id} flexDirection="column">
           <Box gap={1}>
-            <Box flexShrink={0}><Text color={color}>{glyph} {`T${(order.get(a.id) ?? 0) + 1}`.padEnd(3)}</Text></Box>
+            <Box flexShrink={0}><Text color={color}>{glyph} {tag(a.id).padEnd(3)}</Text></Box>
             <Box flexGrow={1} flexShrink={1}>
               <Text bold={!isDone && a.status !== 'pending'} dimColor={isDone} wrap="truncate-end">{a.description || a.type}</Text>
             </Box>
@@ -1899,7 +2021,12 @@ export const register: Register = on => {
         {list.map(a => row(a, glyph(a), color, note(a)))}
       </Box>
     )
-    const workNote = (a: AgentRow) => (a.status === 'waiting' ? 'en espera (aprobación o tarea en segundo plano)' : a.status === 'idle' ? 'en espera de un mensaje' : a.activity)
+    // What it does, then its model and tokens: the tail is what a narrow pane cuts first.
+    const workNote = (a: AgentRow) => {
+      const own = bg.find(b => b.agentId === a.id)
+      const what = a.status === 'waiting' ? (own ? `esperando su tarea de fondo: ${own.description}` : 'en espera (aprobación o tarea en segundo plano)') : a.status === 'idle' ? 'en espera de un mensaje' : a.activity
+      return [what, a.model, a.tokens ? `${k(a.tokens)} tok` : ''].filter(Boolean).join(' · ')
+    }
     const stopNote = (a: AgentRow) => (a.status === 'unknown' ? 'sin confirmar: ya no aparece en el registro' : a.status === 'failed' ? 'falló' : a.status === 'killed' ? 'detenido' : `${elapsed(tick - a.lastActiveAt)} sin actividad`)
     const stopGlyph = (a: AgentRow) => (a.status === 'failed' ? '✗' : a.status === 'killed' ? '■' : '◌')
 
@@ -1944,6 +2071,7 @@ export const register: Register = on => {
           {missionLines.map((l, i) => <Text key={`mission-${i}`} wrap="truncate-end">{l}</Text>)}
           <Text color="claude" wrap="truncate-end">{thin(missionPct === undefined ? (isLive ? scanner(tick, cols) : bar(0, cols)) : bar(missionPct, cols))}</Text>
           {tn.isRunning && <Text dimColor wrap="truncate-end">principal · {tn.activity}</Text>}
+          {!tn.isRunning && bg.length > 0 && <Text dimColor wrap="truncate-end">principal · esperando {bg.length === 1 ? '1 tarea' : `${bg.length} tareas`} en segundo plano</Text>}
         </Box>
         {continuityNote && <Text color="warning" wrap="wrap">{continuityNote}</Text>}
         {as.ultima && <Text dimColor wrap="truncate-end">guardado {`${String(new Date(as.ultima).getHours()).padStart(2, '0')}:${String(new Date(as.ultima).getMinutes()).padStart(2, '0')}`}</Text>}
@@ -1954,6 +2082,18 @@ export const register: Register = on => {
             <Text dimColor wrap="truncate-end">
               lo escribe: {es.isSlot ? 'esta sesión (estado propio, fuera de un proyecto)' : es.dueno ? `${es.dueno.isMine ? 'esta sesión' : `otra sesión (${es.dueno.sesion.slice(0, 8)})`}${es.dueno.vigente ? '' : ' vencido'}` : 'nadie aún'}
             </Text>
+          </Box>
+        )}
+        {bg.length > 0 && (
+          <Box flexDirection="column">
+            <Text bold color="permission">En segundo plano · {bg.length}</Text>
+            {bg.map(b => (
+              <Box key={`bg-${b.id}`} gap={1}>
+                <Box flexShrink={0}><Text color="permission">◷ {(b.agentId && order.has(b.agentId) ? tag(b.agentId) : b.type === 'shell' ? 'sh' : b.type.slice(0, 3)).padEnd(3)}</Text></Box>
+                <Box flexGrow={1} flexShrink={1}><Text wrap="truncate-end">{b.description}</Text></Box>
+                <Box flexShrink={0}><Text dimColor>{elapsed(tick - b.startedAt)}</Text></Box>
+              </Box>
+            ))}
           </Box>
         )}
         {ag.length === 0 ? (

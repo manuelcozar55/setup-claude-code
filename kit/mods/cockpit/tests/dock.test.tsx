@@ -300,6 +300,110 @@ test('un agente desaparecido queda sin confirmar, nunca hecho', async ($, on) =>
   expect(await ui.find({ text: /sin confirmar/ })).toBeTruthy()
 })
 
+// The parent hears how each run ended (agent.report): an agent that then leaves the registry keeps that status.
+for (const [status, section, note] of [['completed', 'Hechos · 1', /✓ T1/], ['failed', 'Parados · 1', /falló/], ['stopped', 'Parados · 1', /detenido/]] as const) {
+  test(`dock: un agente que sale del registro tras su parte «${status}» no queda sin confirmar`, async ($, on) => {
+    const o = on as any
+    o('agent.report', (_: unknown, e: { text: string }) => ({ text: e.text }))
+    const list = AGENTS.slice(0, 1)
+    const first = await mountDock($ as never, on as never, 56, undefined, list)
+    const delivered = await ($ as any).agent.report({ agentId: 'a1', subagentType: 'general', provider: { kind: 'builtin' }, status, text: 'informe' })
+    // The report reaches the parent as the engine gave it.
+    expect(delivered.text).toBe('informe')
+    list.splice(0)
+    await first.clock.advance(1500)
+    await first.ui.unmount()
+    const ui = await first.mount()
+    expect(await ui.find({ text: section })).toBeTruthy()
+    expect(await ui.find({ text: note })).toBeTruthy()
+    expect(await ui.find({ text: /sin confirmar/ })).toBeFalsy()
+  })
+}
+
+test('dock: un agente lanzado sale en cuanto arranca, con su descripción, antes del siguiente sondeo', async ($, on) => {
+  const o = on as any
+  o('agent.spawn', () => ({ model: 'claude-haiku-4-5', agentId: 'z9' }))
+  const first = await mountDock($ as never, on as never, 56, undefined, [])
+  await ($ as any).agent.spawn({ prompt: 'p', description: 'Contar tests', subagentType: 'Explore' })
+  await first.ui.unmount()
+  const ui = await first.mount()
+  expect(await ui.find({ text: 'En cola · 1' })).toBeTruthy()
+  expect(await ui.find({ text: /Contar tests/ })).toBeTruthy()
+})
+
+test('dock: un agente que escribe sin llamar herramientas no se atasca mientras crecen sus tokens; parado cuando dejan de crecer', async ($, on) => {
+  const agent = { ...AGENTS[0]!, tokenCount: 1000, model: 'claude-sonnet-4-5' }
+  const first = await mountDock($ as never, on as never, 56, undefined, [agent])
+  for (let i = 0; i < 9; i++) {
+    agent.tokenCount += 500
+    await first.clock.advance(15_000)
+  }
+  await first.ui.unmount()
+  let ui = await first.mount()
+  expect(await ui.find({ type: 'Text', text: 'Trabajando · 1' })).toBeTruthy()
+  expect(await ui.find({ text: /sonnet · 6K tok/ })).toBeTruthy()
+  await first.clock.advance(123_000)
+  await ui.unmount()
+  ui = await first.mount()
+  expect(await ui.find({ type: 'Text', text: 'Parados · 1' })).toBeTruthy()
+})
+
+const BG_RESULT = { stdout: '', stderr: '', interrupted: false, backgroundTaskId: 'b1' }
+test('dock: un shell en segundo plano mantiene LIVE hasta que el Stop del motor dice que acabó', async ($, on) => {
+  const o = on as any, $$ = $ as any
+  o('tool.call', { tool: 'Bash' }, () => ({ result: BG_RESULT }))
+  o('classic.Stop', () => ({}))
+  const first = await mountDock($ as never, on as never, 56, undefined, [])
+  expect(await first.ui.find({ text: '○ IDLE' })).toBeTruthy()
+  await $$.tool.call({ tool: 'Bash', command: 'npm run dev', description: 'Servidor de desarrollo', run_in_background: true })
+  await first.clock.advance(1500)
+  await first.ui.unmount()
+  let ui = await first.mount()
+  expect(await ui.find({ text: '● LIVE' })).toBeTruthy()
+  expect(await ui.find({ text: 'En segundo plano · 1' })).toBeTruthy()
+  expect(await ui.find({ text: 'Servidor de desarrollo' })).toBeTruthy()
+  expect(await ui.find({ text: /principal · esperando 1 tarea en segundo plano/ })).toBeTruthy()
+  // Still in the engine's list at the turn's end: it stays.
+  await $$.classic.Stop({ stop_hook_active: false, background_tasks: [{ id: 'b1', type: 'shell', status: 'running', description: 'Servidor de desarrollo', command: 'npm run dev' }] })
+  await ui.unmount()
+  ui = await first.mount()
+  expect(await ui.find({ text: '● LIVE' })).toBeTruthy()
+  // Gone from it: it ended, and the Dock is idle again.
+  await $$.classic.Stop({ stop_hook_active: false, background_tasks: [] })
+  await ui.unmount()
+  ui = await first.mount()
+  expect(await ui.find({ text: '○ IDLE' })).toBeTruthy()
+  expect(await ui.find({ text: /En segundo plano/ })).toBeFalsy()
+})
+
+test('dock: el Stop trae lo que se lanzó sin que el mod lo viera (un monitor) y deja los subagentes a su lista', async ($, on) => {
+  const $$ = $ as any
+  ;(on as any)('classic.Stop', () => ({}))
+  const first = await mountDock($ as never, on as never, 56, undefined, AGENTS.slice(0, 1))
+  await $$.classic.Stop({ stop_hook_active: false, background_tasks: [{ id: 'm1', type: 'monitor', status: 'running', description: 'Vigilar logs' }, { id: 'a1', type: 'subagent', status: 'running', description: DESC }] })
+  await first.ui.unmount()
+  const ui = await first.mount()
+  expect(await ui.find({ text: 'En segundo plano · 1' })).toBeTruthy()
+  expect(await ui.find({ text: 'Vigilar logs' })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: 'Trabajando · 1' })).toBeTruthy()
+})
+
+test('dock: un subagente en waiting dice qué tarea de fondo espera; TaskStop la retira al momento', async ($, on) => {
+  const o = on as any, $$ = $ as any
+  o('tool.call', { tool: 'Bash' }, () => ({ result: BG_RESULT }))
+  o('tool.call', { tool: 'TaskStop' }, () => ({ result: { message: 'ok', task_id: 'b1', task_type: 'local_bash' } }))
+  const first = await mountDock($ as never, on as never, 56, undefined, [{ id: 'w1', description: 'Correr la suite', type: 'general', status: 'waiting' }])
+  await $$.tool.call({ tool: 'Bash', command: 'make test', description: 'Suite completa', run_in_background: true, agentId: 'w1' })
+  await first.ui.unmount()
+  let ui = await first.mount()
+  expect(await ui.find({ text: /esperando su tarea de fondo: Suite completa/ })).toBeTruthy()
+  expect(await ui.find({ text: /◷ T1/ })).toBeTruthy()
+  await $$.tool.call({ tool: 'TaskStop', task_id: 'b1' })
+  await ui.unmount()
+  ui = await first.mount()
+  expect(await ui.find({ text: /En segundo plano/ })).toBeFalsy()
+})
+
 
 test('el inicio muestra el CLI ausente sin esperar a un handoff', async ($, on) => {
   estadoCli(on as never, ESTADO, { noBin: true })
@@ -329,4 +433,42 @@ test('dock: sesión de ~ sin vínculo sigue diciendo «estado propio» y no habl
   const { ui } = await mountDock($ as never, on as never, 80)
   expect(await ui.find({ text: /lo escribe: esta sesión \(estado propio/ })).toBeTruthy()
   expect(await ui.find({ text: /vinculada/ })).toBeFalsy()
+})
+
+test('dock: el SubagentStop salda solo lo de ese agente; un Stop sin lista no deja LIVE pegado', async ($, on) => {
+  const o = on as any, $$ = $ as any
+  let n = 0
+  o('tool.call', { tool: 'Bash' }, () => ({ result: { ...BG_RESULT, backgroundTaskId: `b${++n}` } }))
+  o('classic.Stop', () => ({}))
+  o('classic.SubagentStop', () => ({}))
+  const first = await mountDock($ as never, on as never, 56, undefined, [])
+  await $$.tool.call({ tool: 'Bash', command: 'make test', description: 'Suite del agente', run_in_background: true, agentId: 'w1' })
+  await $$.tool.call({ tool: 'Bash', command: 'npm run dev', description: 'Servidor', run_in_background: true })
+  await $$.classic.SubagentStop({ hook_event_name: 'SubagentStop', stop_hook_active: false, agent_id: 'w1', agent_transcript_path: '/t', agent_type: 'general', background_tasks: [] })
+  await first.ui.unmount()
+  let ui = await first.mount()
+  expect(await ui.find({ text: 'En segundo plano · 1' })).toBeTruthy()
+  expect(await ui.find({ text: 'Servidor' })).toBeTruthy()
+  expect(await ui.find({ text: 'Suite del agente' })).toBeFalsy()
+  // An engine that leaves the list out: nothing in flight, never a LIVE that only TaskStop could clear.
+  await $$.classic.Stop({ stop_hook_active: false })
+  await ui.unmount()
+  ui = await first.mount()
+  expect(await ui.find({ text: '○ IDLE' })).toBeTruthy()
+})
+
+test('dock: reanudar un agente borra cómo acabó su ejecución anterior', async ($, on) => {
+  const o = on as any
+  o('agent.report', (_: unknown, e: { text: string }) => ({ text: e.text }))
+  o('agent.spawn', () => ({ model: 'claude-sonnet-4-5', agentId: 'a1' }))
+  const list = AGENTS.slice(0, 1)
+  const first = await mountDock($ as never, on as never, 56, undefined, list)
+  await ($ as any).agent.report({ agentId: 'a1', subagentType: 'general', provider: { kind: 'builtin' }, status: 'completed', text: 'informe' })
+  await ($ as any).agent.spawn({ prompt: 'sigue', description: DESC, subagentType: 'general', resume: { agentId: 'a1' } })
+  list.splice(0)
+  await first.clock.advance(1500)
+  await first.ui.unmount()
+  const ui = await first.mount()
+  expect(await ui.find({ text: /sin confirmar/ })).toBeTruthy()
+  expect(await ui.find({ text: 'Hechos · 1' })).toBeFalsy()
 })
