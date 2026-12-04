@@ -7,6 +7,20 @@ etiquetado.
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-04
+
+### Cifras
+
+Uso real, salida de `efectividad --antes 2026-12-01 --markdown` (2026-11-04 → 2026-12-05, 402 sesiones;
+la columna «después» son 4 días, muestra corta).
+
+| Cifra | antes 2026-12-01 | después |
+|---|---|---|
+| Compactaciones por día activo | 10.5 (136 en 13 días) | 2.0 (8 en 4 días) |
+| Frescura de nucleo.md al compactar (≤30 min) | 72.6 % (n=574) | 90.5 % (n=42) |
+| Correcciones de la persona (heurística léxica) | 50.4 % (739/1467 mensajes) | 41.8 % (76/182 mensajes) |
+| Falsos positivos revelados (reformulado <60 s) | 77.3 % (51/66 bloqueos) | 92.3 % (12/13 bloqueos) |
+
 ### Añadido
 
 - Cockpit: el Agent Dock marca `● LIVE` mientras queda trabajo en segundo plano (un shell con `run_in_background`, Ctrl+B o el que el timeout pasa a fondo, un `Monitor`), con su sección «En segundo plano»; sale con `TaskStop` o cuando la lista de trabajo en vuelo que traen `Stop`/`SubagentStop` ya no lo nombra
@@ -2717,7 +2731,8 @@ opt-in, y `install.sh`/`doctor.sh` como bucle de instalación y diagnóstico.
   contenido), pasos de verificación y el porqué de mantener el eval set
   fuera de CI.
 
-[Unreleased]: https://github.com/manuelcozar55/setup-claude-code/compare/v3.1.0...HEAD
+[Unreleased]: https://github.com/manuelcozar55/setup-claude-code/compare/v3.2.0...HEAD
+[3.2.0]: https://github.com/manuelcozar55/setup-claude-code/compare/v3.1.0...v3.2.0
 [3.1.0]: https://github.com/manuelcozar55/setup-claude-code/compare/v3.0.1...v3.1.0
 [3.0.1]: https://github.com/manuelcozar55/setup-claude-code/compare/v3.0.0...v3.0.1
 [3.0.0]: https://github.com/manuelcozar55/setup-claude-code/compare/v2.3.0...v3.0.0
