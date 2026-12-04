@@ -326,9 +326,15 @@ test('dock: un agente lanzado sale en cuanto arranca, con su descripción, antes
   const first = await mountDock($ as never, on as never, 56, undefined, [])
   await ($ as any).agent.spawn({ prompt: 'p', description: 'Contar tests', subagentType: 'Explore' })
   await first.ui.unmount()
-  const ui = await first.mount()
+  let ui = await first.mount()
   expect(await ui.find({ text: 'En cola · 1' })).toBeTruthy()
   expect(await ui.find({ text: /Contar tests/ })).toBeTruthy()
+  // Never listed past the grace: unconfirmed, and no queued row keeps the header LIVE.
+  await first.clock.advance(31_000)
+  await ui.unmount()
+  ui = await first.mount()
+  expect(await ui.find({ text: /sin confirmar/ })).toBeTruthy()
+  expect(await ui.find({ text: '○ IDLE' })).toBeTruthy()
 })
 
 test('dock: un agente que escribe sin llamar herramientas no se atasca mientras crecen sus tokens; parado cuando dejan de crecer', async ($, on) => {
@@ -455,6 +461,25 @@ test('dock: el SubagentStop salda solo lo de ese agente; un Stop sin lista no de
   await ui.unmount()
   ui = await first.mount()
   expect(await ui.find({ text: '○ IDLE' })).toBeTruthy()
+})
+
+test('dock: un shell que un subagente lanza tras la foto del Stop principal no desaparece y conserva su dueño', async ($, on) => {
+  const o = on as any, $$ = $ as any
+  o('tool.call', { tool: 'Bash' }, () => ({ result: BG_RESULT }))
+  o('classic.Stop', () => ({}))
+  const first = await mountDock($ as never, on as never, 56, undefined, [{ id: 'w1', description: 'Correr la suite', type: 'general', status: 'waiting' }])
+  await $$.tool.call({ tool: 'Bash', command: 'make test', description: 'Suite completa', run_in_background: true, agentId: 'w1' })
+  // The engine took the main loop's list just before the shell started.
+  await $$.classic.Stop({ stop_hook_active: false, background_tasks: [] })
+  await first.ui.unmount()
+  let ui = await first.mount()
+  expect(await ui.find({ text: /esperando su tarea de fondo: Suite completa/ })).toBeTruthy()
+  // Past the grace, the engine's list rules again.
+  await first.clock.advance(2500)
+  await $$.classic.Stop({ stop_hook_active: false, background_tasks: [] })
+  await ui.unmount()
+  ui = await first.mount()
+  expect(await ui.find({ text: /En segundo plano/ })).toBeFalsy()
 })
 
 test('dock: reanudar un agente borra cómo acabó su ejecución anterior', async ($, on) => {

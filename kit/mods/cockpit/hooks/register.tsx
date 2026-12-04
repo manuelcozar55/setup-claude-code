@@ -376,6 +376,9 @@ async function addBackground($: $, row: Omit<BgRow, 'startedAt'>) {
   await update($, background, rows => (rows.some(r => r.id === row.id) ? rows : [...rows, added]))
 }
 type InFlightTask = { id: string; type: string; description: string; command?: string }
+// The engine takes its list before the hook runs: a shell a subagent starts in between is not in it yet. The main
+// loop's Stop keeps such a young row; that agent's own SubagentStop settles it.
+const SNAPSHOT_GRACE_MS = 2_000
 // `owner` (SubagentStop): the snapshot settles only that agent's rows; the main loop's Stop settles all of them.
 // No snapshot (an engine that leaves it out) reads as nothing in flight: rows that only TaskStop could clear kept LIVE forever.
 async function settleBackground($: $, snapshot: readonly InFlightTask[] | undefined, owner?: string) {
@@ -386,7 +389,7 @@ async function settleBackground($: $, snapshot: readonly InFlightTask[] | undefi
   const live = tasks.filter(x => x.type !== 'subagent' && x.type !== 'teammate' && !agentIds.has(x.id))
   const ids = new Set(live.map(x => x.id))
   await update($, background, rows => {
-    const kept = rows.filter(r => ids.has(r.id) || (owner !== undefined && r.agentId !== owner))
+    const kept = rows.filter(r => ids.has(r.id) || (owner !== undefined ? r.agentId !== owner : r.agentId !== undefined && t - r.startedAt < SNAPSHOT_GRACE_MS))
     const added = live
       .filter(x => !rows.some(r => r.id === x.id))
       .map((x): BgRow => ({ id: x.id, type: x.type, description: firstLine(x.description || x.command || '') || x.type, startedAt: t }))
