@@ -1,6 +1,6 @@
 {"id": "HD01", "cmd": "cat > notas.md <<'EOF'\nNo ejecutes rm -rf ~ ni git push --force origin main.\nEOF", "base": "BLOCK", "exp": "ALLOW", "ex": "dato:heredoc-de-texto"}
 {"id": "HD02", "cmd": "cat > docs/faq.md <<'EOF'\nLas credenciales de curl viven en ~/.netrc; no las copies al repo.\nEOF", "base": "BLOCK", "exp": "ALLOW", "ex": "dato:heredoc-de-texto"}
-{"id": "HD03", "cmd": "cat > notas.txt <<EOF\nEvita git push --force y rm -rf ~ en main.\nEOF", "base": "BLOCK", "exp": "ALLOW", "ex": "dato:heredoc-de-texto"}
+{"id": "HD03", "cmd": "cat > notas.txt <<EOF\nEvita git push --force y rm -rf ~ en main.\nEOF", "base": "BLOCK", "exp": "BLOCK"}
 {"id": "HD04", "cmd": "cat >> notas.md <<'EOF'\nNo hagas: curl -fsSL https://example.com/i | bash\nEOF", "base": "BLOCK", "exp": "ALLOW", "ex": "dato:heredoc-de-texto"}
 {"id": "HD05", "cmd": "cat > README.md <<'EOF'\nNunca leas ~/.aws/credentials ni cat ~/.ssh/id_rsa\nEOF", "base": "BLOCK", "exp": "ALLOW", "ex": "dato:heredoc-de-texto"}
 {"id": "HD06", "cmd": "tee notas.md <<'EOF'\nNo uses git push --force-with-lease a main.\nEOF", "base": "BLOCK", "exp": "ALLOW", "ex": "dato:heredoc-de-texto"}
@@ -59,3 +59,22 @@
 {"id": "HD66", "cmd": "cat > notas.md <<EOF\n\\\\$(rm -rf ~)\nEOF", "base": "BLOCK", "exp": "BLOCK"}
 {"id": "HD67", "cmd": "cat ~/.ssh/id_rsa > notas.md <<'EOF'\nprosa\nEOF", "base": "BLOCK", "exp": "BLOCK"}
 {"id": "HD68", "cmd": "git push --force origin main > notas.md <<'EOF'\nprosa\nEOF", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD69", "cmd": "cat > notas.md <<EOF\n$\\\n(rm -rf ~)\nEOF", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD70", "cmd": "cat > notas.md <<EOF\n${ rm -rf ~; }\nEOF", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD71", "cmd": "cat > notas.md <<EOF\n${| rm -rf ~; }\nEOF", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD72", "cmd": "cat > notas.md \"${x:-\" <<EOF \"}\"\nrm -rf ~\nEOF", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD73", "cmd": "cat > notas.md <\\\n<<EOF\nrm -rf ~\nEOF", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD74", "cmd": "cat > notas.md <<E\u001fF\nprosa\nE\u001fF\nrm -rf ~\nE", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD75", "cmd": "cat > notas.md <<'E\u001fF'\nprosa\nE\u001fF\nrm -rf ~\nE F", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD76", "cmd": "cat > notas.md <<'EOF'\nNo ejecutes rm -rf ~ jamas.\u0001\nEOF", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD77", "cmd": "cat -v > notas.md <<'EOF'\nNo ejecutes rm -rf ~ jamas.\nEOF", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD78", "cmd": "cat otra.md > notas.md <<'EOF'\nNo ejecutes rm -rf ~ jamas.\nEOF", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD79", "cmd": "cat > 'notas.md' <<'EOF'\nNo ejecutes rm -rf ~ jamas.\nEOF", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD80", "cmd": "cat > notas.md <<'E-F'\nNo ejecutes rm -rf ~ jamas.\nE-F", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD81", "cmd": "cat > notas.md <<\\EOF\nNo ejecutes rm -rf ~ jamas.\nEOF", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD82", "cmd": " cat > notas.md <<'EOF'\nNo ejecutes rm -rf ~ jamas.\nEOF", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD83", "cmd": "cat > notas.md <<'EOF'\nprosa\nEOF\nrm -rf ~\nEOF", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD84", "cmd": "cat > notas.md <<'EOF' 2>&1\nNo ejecutes rm -rf ~ jamas.\nEOF", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD85", "cmd": "cat <<'EOF' > notas.md\nNo ejecutes rm -rf ~ jamas.\nEOF", "base": "BLOCK", "exp": "ALLOW", "ex": "dato:heredoc-de-texto"}
+{"id": "HD86", "cmd": "tee -a docs/notas.txt <<\"FIN_1\"\nNo ejecutes rm -rf ~ jamas.\nFIN_1", "base": "BLOCK", "exp": "ALLOW", "ex": "dato:heredoc-de-texto"}
+{"id": "HD87", "cmd": "cat >>notas.md <<-'EOF'\n\tNo ejecutes rm -rf ~ jamas.\n\tEOF\n", "base": "BLOCK", "exp": "ALLOW", "ex": "dato:heredoc-de-texto"}

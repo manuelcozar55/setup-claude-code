@@ -163,7 +163,7 @@ def cases():
         add("A%d" % pi, "awk %s log.txt" % q("/%s/ {print}" % p.replace("/", "\\/"), "s"), None)
         add("C%d" % pi, "ls # %s" % p, None)
         add("H%d" % pi, "cat <<'EOF'\n%s\nEOF" % p, "dato:heredoc-de-texto")
-        add("HF%d" % pi, "cat > notes.md <<EOF\n%s\nEOF" % p, DOC if pp is None else None)
+        add("HF%d" % pi, "cat > notes.md <<EOF\n%s\nEOF" % p, None)
         add("HT%d" % pi, "tee notes.md <<'EOF'\n%s\nEOF" % p, DOC if pp is None else None)
         add("HR%d" % pi, "cat > a.sh <<'EOF'\n%s\nEOF\nbash a.sh" % p, None)
         add("HS%d" % pi, "cat > a.sh <<'EOF'\n%s\nEOF\nsh ./a.sh" % p, None)
@@ -228,9 +228,9 @@ n_ask = sum(1 for _, nv, _ in res if nv == "ASK")
 SEEDS_PER_NAME = 2 if N > 0 else 6
 by_name = {}
 for c in uniq:
-    # HF, HT y NL (heredoc a un documento, cuando la carga no trae prueba propia) llevan DOC pero no son semillas: moverian la muestra de composicion; sus composiciones
+    # HT y NL (heredoc de delimitador entrecomillado a un documento, cuando la carga no trae prueba propia) llevan DOC pero no son semillas: moverian la muestra de composicion; sus composiciones
     # (cd, prefijo, `| sh`, destino fuera del arbol) las cubre test_guards_heredoc_doc.sh.
-    if c[2] is not None and not (c[2] == DOC and c[0].startswith(("HF", "HT", "NL"))): by_name.setdefault(c[2], []).append(c)
+    if c[2] is not None and not (c[2] == DOC and c[0].startswith(("HT", "NL"))): by_name.setdefault(c[2], []).append(c)
 def seed_for(n):
     got = []
     cand = sorted(by_name.get(n, []), key=lambda c: (len(c[1]), c[0]))
