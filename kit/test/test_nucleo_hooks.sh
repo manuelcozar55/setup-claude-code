@@ -751,8 +751,15 @@ ok "sin proyecto: desde ~ tampoco (exit 3)" "$(cd "$HOME" && bash "$BIN/handoff"
 HL=$T/hol; mkrepo "$HL"; mkdir -p "$HL/.claude" "$T/destino-l"; ln -s "$T/destino-l" "$HL/.claude/estado"
 ok "estado enlazado: exit 3 y no escribe en el destino" "$(cd "$HL" && bash "$BIN/handoff" --desde "$T/b1.md" >/dev/null 2>&1; echo "$?,$(nent "$T/destino-l")")" "3,0"
 cp "$HNUC" "$T/nucleo-antes.md"
-( NUCLEO_FUSION_PAUSA=1 ho --desde "$T/b2.md" >/dev/null 2>"$T/e4.txt"; echo $? >"$T/rc4.txt" ) &
-sleep 0.3; echo '## Pendientes (otra sesión)' >>"$HNUC"; wait
+# La edición entra cuando handoff ya está en su pausa (lo avisa su `sleep`), no a los 0,3 s: con la máquina cargada
+# handoff aún no había leído nucleo.md, no había carrera y salía 0.
+( export HANDOFF_TEST_READY=$T/carrera-lista
+  # shellcheck disable=SC2329  # Invocada por el proceso handoff mediante export -f.
+  sleep() { : >"$HANDOFF_TEST_READY"; command sleep "$@"; }
+  export -f sleep
+  NUCLEO_FUSION_PAUSA=1 ho --desde "$T/b2.md" >/dev/null 2>"$T/e4.txt"; echo $? >"$T/rc4.txt" ) &
+for _ in {1..300}; do [ -f "$T/carrera-lista" ] && break; command sleep 0.01; done
+echo '## Pendientes (otra sesión)' >>"$HNUC"; wait
 ok "carrera: si nucleo.md cambia durante la fusión → exit 4 y no pisa" "$(cat "$T/rc4.txt"),$(tail -n 1 "$HNUC")" "4,## Pendientes (otra sesión)"
 
 # -- --solo, dueño, --commit, --migrar --
