@@ -24,6 +24,7 @@ CWD=${CWD:-$PWD}
 # shellcheck source=SCRIPTDIR/lib/agentes.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/agentes.sh"
 if [ "${SRC:-}" = compact ]; then
+nucleo_sesion_anotar "${SID:-}"
 RAIZ=$(nucleo_raiz "$CWD" 2)
 nucleo_enlazado "$RAIZ" && exit 0
 ESTADO=$(nucleo_estado_leer "$RAIZ") || exit 0
@@ -95,7 +96,7 @@ if { [ "$RAIZ" != "$HOME" ] || [ -n "$SD" ]; } && [ -f "$NUC" ] && [ ! -L "$NUC"
         if [ $(( $(date +%s) - MT )) -gt 600 ] && [ "$(cat "$MARCA" 2>/dev/null)" != "$MT" ]; then
           HO=handoff; command -v handoff >/dev/null 2>&1 || HO=${CLAUDE_HOME:-$HOME/.claude}/bin/handoff
           mkdir -p "$(dirname "$MARCA")" && echo "$MT" >"$MARCA"
-          CTX="Aviso del hook: $NUC lleva más de 10 min sin actualizarse y se acaba de compactar. Antes de seguir, actualiza Paso actual / Siguiente acción / Pendientes / Ficheros tocados con \`$HO --desde <borrador> --sesion $SID${VINC:+ --ranura $(nucleo_sesion_dir)}\`.
+          CTX="Aviso del hook: $NUC lleva más de 10 min sin actualizarse y se acaba de compactar. Antes de seguir, actualiza Paso actual / Siguiente acción / Pendientes / Ficheros tocados con \`$HO --desde <borrador> --sesion $SID${SD:+ --ranura $SD}${VINC:+ --ranura $(nucleo_sesion_dir)}\`.
 $CTX"
         fi;;
       esac
@@ -127,6 +128,8 @@ RAIZ=$(nucleo_raiz "$CWD")
 # Un `claude --resume` desde ~ es otro proceso: su ranura (y el vínculo a un proyecto que lleva dentro) se adopta ANTES de
 # decidir la raíz; si el dueño de la ranura vive, o no hay ranura de ese session_id, no cambia nada (lib/nucleo.sh).
 if [ "$RAIZ" = "$HOME" ] && [ "${SRC:-}" = resume ] && nucleo_sesion_adoptar "${SID:-}" >/dev/null 2>&1; then RAIZ=$(nucleo_raiz "$CWD"); fi
+# La ranura de este proceso apunta al session_id vigente (lib/nucleo.sh); tras adoptar: antes, por_sid encontraría esta.
+nucleo_sesion_anotar "${SID:-}"
 # D1: desde ~ no hay proyecto. El nucleo compartido de ~ podía ser de otra tarea; se inyecta un índice
 # derivado de los nucleos de las raíces registradas, y el protocolo de arranque (que es de proyecto) no sale.
 # Excepción: con /clear o resume, el estado de ESTA sesión (su ranura, por proceso: lib/nucleo.sh) vuelve entero y

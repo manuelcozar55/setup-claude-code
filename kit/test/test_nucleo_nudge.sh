@@ -134,6 +134,8 @@ ok "W2 nudge 70 % con la ruta ≤ 600 chars" "$([ "$(largo "$WC")" -le 600 ] && 
 C=$(CLAUDE_PID=$$ runh s60 p72 | ctx); SN=$(find "$HOME/.claude/estado/sesiones" -maxdepth 1 -name "*-$$" 2>/dev/null | head -n 1)/nucleo.md
 ok "~ con ranura: el aviso nombra la ranura y no el nucleo de ~" "$(command grep -cF "${SN:-nada}" <<<"$C"),$(command grep -cF "$HN" <<<"$C")" 1,0
 ok "~ con ranura: el comando del nudge lleva --ranura con la ranura" "$(command grep -cF -- "--sesion s60 --ranura ${SN%/nucleo.md}" <<<"$C")" 1
+# Dentro del sandbox handoff reconoce la ranura propia por .sesion: el nudge la deja con su session_id (puede acabar de crearla).
+ok "~ con ranura: la ranura que nombra lleva este session_id en .sesion" "$(cat "${SN%/nucleo.md}/.sesion" 2>/dev/null)" s60
 
 # --- D3 (cv2/estado): el nudge es el único emisor; avisa también a la persona, una vez por banda, con o sin cockpit ---
 R2=$T/repo2; mkdir -p "$R2/.claude/estado"; git -C "$R2" init -q; echo x >"$R2/.claude/estado/nucleo.md"; touch -d '-30 minutes' "$R2/.claude/estado/nucleo.md"

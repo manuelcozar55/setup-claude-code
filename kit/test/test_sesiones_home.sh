@@ -413,5 +413,22 @@ ok "26 --apply: la mueve a archivo/ (no borra)" "$(ls "$HOME/.claude/estado/arch
 # shellcheck disable=SC2012  # nombres que crea este mismo test
 ok "26 --apply: las demás siguen donde estaban" "$(ls "$SES" | wc -l | tr -d ' ')" 5
 ok "26 --apply: la viva sigue ahí" "$([ -f "$SES/20240104-0000-$PC/nucleo.md" ] && echo si)" si
+
+# 27. Sandbox (bwrap, con su propio espacio de PIDs): el claude de la sesión no se ve; se simula con CLAUDE_PID de un proceso
+# muerto. Los hooks, fuera y con el pid a la vista, dejan en .sesion el session_id de cada fuente; dentro, --ranura acepta la
+# propia por .sesion, nunca la de otra sesión, y con el proceso a la vista sigue mandando el proceso.
+nuevo; PSB=$NP; ho "$PSB" --desde "$(borrador S1)" --sesion sid-s1 >/dev/null 2>&1; SSB=$(ls -d "$SES"/*-"$PSB")
+ok "27 SessionStart reescribe .sesion en startup, clear, resume y compact" "$(for s in startup clear resume compact; do hook "$HC" "$PSB" "$s" "sid-$s" >/dev/null; cat "$SSB/.sesion"; done | tr '\n' ' ')" "sid-startup sid-clear sid-resume sid-compact "
+touch -d '-30 minutes' "$SSB/nucleo.md"
+ok "27 el aviso tras compactar dicta la orden con --ranura" "$(hook "$HC" "$PSB" compact sid-c2 | command grep -cF -- "--desde <borrador> --sesion sid-c2 --ranura $SSB\`")" 1
+ho "$PM" --desde "$(borrador S2)" --sesion sid-c2 --ranura "$SSB" >/dev/null 2>&1; R=$?
+ok "27 proceso no visible y .sesion = --sesion: --ranura sale 0 y escribe" "$R,$(command grep -c 'paso-S2' "$SSB/nucleo.md")" "0,1"
+CLAUDE_CODE_SESSION_ID=sid-c2 ho - --desde "$(borrador S3)" --ranura "$SSB" >/dev/null 2>&1; R=$?
+ok "27 sin pid y con CLAUDE_CODE_SESSION_ID = .sesion: sale 0 y escribe" "$R,$(command grep -c 'paso-S3' "$SSB/nucleo.md")" "0,1"
+H27=$(dirh "$SSB")
+ho "$PM" --desde "$(borrador S4)" --sesion otra --ranura "$SSB" >/dev/null 2>"$T/err27"; R=$?
+ok "27 proceso no visible y otra sesión: rc 5, lo dice y nada cambia" "$R,$(command grep -c 'su .sesion no es «otra»' "$T/err27"),$(dirh "$SSB")" "5,1,$H27"
+ho "$PB" --desde "$(borrador S5)" --sesion sid-c2 --ranura "$SSB" >/dev/null 2>&1; R=$?
+ok "27 con otro proceso a la vista manda el proceso aunque .sesion coincida: rc 5 y nada cambia" "$R,$(dirh "$SSB")" "5,$H27"
 [ "$FAIL" -eq 0 ] && echo "PASS" || echo "FAIL"
 exit "$FAIL"

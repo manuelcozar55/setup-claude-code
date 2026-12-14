@@ -39,7 +39,8 @@ uso: handoff --desde BORRADOR.md [--raiz DIR | --ranura DIR] [--sesion ID] [--so
             nueva tras /clear ($CLAUDE_PROJECT_DIR; sin él, ~ en una ranura y la raíz del proyecto): así se retoma en la misma carpeta.
 --ranura  solo con --desde: escribe en esa ranura de sesión (~/.claude/estado/sesiones/<id>/) sea cual sea el cwd; es lo que
           dicta el aviso de contexto en una sesión abierta desde ~. Se acepta solo si, resuelta con realpath, es un hijo directo de
-          $CLAUDE_HOME/estado/sesiones/ y no contiene enlaces; si no, sale 1 sin escribir. Excluye --raiz y --commit.
+          $CLAUDE_HOME/estado/sesiones/ y no contiene enlaces; si no, sale 1 sin escribir. Excluye --raiz y --commit. Y solo la
+          propia (si no, sale 5): la de este proceso claude o, si su proceso no se ve (sandbox), la que lleva --sesion en .sesion.
 --proyecto vincula la sesión de ~ con el repo git de RUTA (vale cualquier carpeta de dentro): desde entonces su estado (hooks, --desde,
           --auto, --estado, agentes) vive en <repo>/.claude/estado/ y la ranura de ~ solo coordina («> proyecto: RAÍZ» y «## Coordinación»).
           Rechaza sin cambiar nada si la sesión no es de ~, si RUTA no es un proyecto válido (raíz de su repo, ruta simple, ni ~ ni ~/.claude)
@@ -573,15 +574,22 @@ fi
 # ---------------------------------------------------------------- --desde
 # ranura_propia: SES = la ranura que da --ranura, si es de esta sesión; si no, sale sin escribir nada.
 ranura_propia() {
-  local f
+  local f pid
   # El destino explícito solo vale dentro de sesiones/: realpath resuelve «..» y enlaces antes de comparar.
   RBASE=$(realpath -- "${CLAUDE_HOME:-$HOME/.claude}/estado/sesiones" 2>/dev/null) || die 1 "--ranura: no existe ${CLAUDE_HOME:-$HOME/.claude}/estado/sesiones"
   SES=$(realpath -- "$RANURA_ARG" 2>/dev/null) && [ -d "$SES" ] && [ "$(dirname "$SES")" = "$RBASE" ] || die 1 "--ranura «$RANURA_ARG» no es una ranura dentro de $RBASE: no escribo nada"
   for f in "$SES"/* "$SES"/.[!.]*; do [ ! -L "$f" ] || die 1 "--ranura: hay un enlace simbólico dentro de $SES: no escribo nada"; done
   # Y solo la propia: nucleo_sesion_dir la ata al proceso (.proceso), como cuando se llega sin --ranura.
   MIA=$(nucleo_sesion_dir 2>/dev/null) || MIA=""
-  [ -n "$MIA" ] && [ "$(realpath -- "$MIA" 2>/dev/null)" = "$SES" ] ||
-    die 5 "--ranura «$RANURA_ARG» es de otra sesión${MIA:+; la tuya es $MIA}: no escribo nada"
+  [ -n "$MIA" ] && [ "$(realpath -- "$MIA" 2>/dev/null)" = "$SES" ] && return 0
+  # Sin el proceso a la vista no hay atado por proceso: dentro del sandbox (bwrap, con su propio espacio de PIDs) el claude
+  # de la sesión no existe. Vale entonces el session_id que los hooks, desde fuera, dejan en .sesion en cada arranque,
+  # /clear, resume y compactación (nucleo_sesion_anotar). Con el proceso visible, o con sesiones/ insegura, no.
+  if [ -z "$MIA" ] && ! { pid=$(nucleo_sesion_pid) && _nucleo_proceso_id "$pid" >/dev/null; }; then
+    nucleo_estado_seguro "${CLAUDE_HOME:-$HOME/.claude}/estado/sesiones" && [ -n "$SESION" ] && [ "$(cat "$SES/.sesion" 2>/dev/null)" = "$SESION" ] && return 0
+    die 5 "--ranura «$RANURA_ARG» es de otra sesión (sin el proceso a la vista, su .sesion no es «${SESION:-}»): no escribo nada"
+  fi
+  die 5 "--ranura «$RANURA_ARG» es de otra sesión${MIA:+; la tuya es $MIA}: no escribo nada"
 }
 
 # ---------------------------------------------------------------- --proyecto

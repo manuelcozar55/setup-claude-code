@@ -50,6 +50,8 @@ HO=handoff; command -v handoff >/dev/null 2>&1 || HO=${CLAUDE_HOME:-$HOME/.claud
 # Con la sesión vinculada a un proyecto (handoff --proyecto) el estado es el del proyecto, pero el Bash tool no sabe qué ranura es la suya: la orden la lleva.
 VSLOT=""; [ "$RAIZ" = "$HOME" ] || { nucleo_vinculo >/dev/null 2>&1 && VSLOT=$(nucleo_sesion_dir 2>/dev/null); }
 CL="$HO --desde <borrador> --sesion $SID${RANURA:+ --ranura $RANURA}${VSLOT:+ --ranura $VSLOT}"
+# La orden con --ranura vale dentro del sandbox solo si la ranura lleva este session_id (lib/nucleo.sh); puede acabar de crearse.
+[ -z "$RANURA$VSLOT" ] || nucleo_sesion_anotar "$SID"
 mkdir -p "$(dirname "$MARCA")" 2>/dev/null
 M=""; PM=""
 

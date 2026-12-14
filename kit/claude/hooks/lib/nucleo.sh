@@ -319,6 +319,16 @@ nucleo_sesion_adoptar() {
   printf '%s\n' "$n"
 }
 
+# nucleo_sesion_anotar <sid>: si este proceso ya tiene ranura, su .sesion pasa a ser ese session_id (no la crea). /clear y
+# /resume cambian el id sin cambiar de proceso, y dentro del sandbox (bwrap, con su propio espacio de PIDs) el proceso no se
+# ve: `handoff --ranura` solo reconoce allí la ranura propia por .sesion. Lo llaman los hooks, que corren fuera y ven el pid.
+nucleo_sesion_anotar() {
+  local d
+  case ${1:-} in '' | *[!A-Za-z0-9_-]*) return 1 ;; esac
+  d=$(nucleo_sesion_dir 2>/dev/null) && [ -d "$d" ] || return 1
+  [ "$(cat "$d/.sesion" 2>/dev/null)" = "$1" ] || printf '%s\n' "$1" >"$d/.sesion" 2>/dev/null
+}
+
 # nucleo_ruta <raíz> [crear]: el nucleo.md de ESTA sesión, la única fuente para quien lo lea (nudge, PreCompact...): desde
 # ~ con ranura (se sabe el pid) es sesiones/*-<pid>/nucleo.md, el que usa handoff; en el resto, <estado>/nucleo.md de la
 # raíz. Con «crear» abre la ranura si aún no existe. rc 1 y nada impreso si la raíz no tiene estado legible.
