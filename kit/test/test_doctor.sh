@@ -362,7 +362,7 @@ printf -- '- [Uno](uno.md) — ok\n' > "$mem/MEMORY.md"
 # 3. worktrees: uno prunable y otro en detached bajo /tmp
 wtp="$tmp/wt-prunable"; git -C "$rp" worktree add -q "$wtp" -b ramap
 rm -r "$wtp"
-wtd="$(mktemp -d /tmp/doctor-wt.XXXXXX)"; rmdir "$wtd"; git -C "$rp" worktree add -q --detach "$wtd"
+wtd="$(mktemp -d /tmp/doctor-wt.XXXXXX 2>/dev/null || mktemp -d "${TMPDIR:-/tmp}/doctor-wt.XXXXXX")"; rmdir "$wtd"; git -C "$rp" worktree add -q --detach "$wtd"
 set +e; out="$(dr_en "$rp")"; rc=$?; set -e
 ck "$(echo "$out" | grep -c "^WARN · worktrees prunable o en detached bajo /tmp:.*wt-prunable")" "1" "v1.6: WARN por worktree prunable"
 ck "$(echo "$out" | grep -c "^WARN · worktrees prunable.*$wtd")" "1" "v1.6: WARN por worktree en detached bajo /tmp"
