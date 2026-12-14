@@ -407,8 +407,10 @@ sensor '{"id":"M3","cmd":"echo hola","exp":"ALLOW","base":"ALLOW","ex":"dato:ech
 rm -f "$MF"
 # El sensor GENERATIVO (test_guards_monotonia.sh) tambien es falsable: cada agujero de la tercera vuelta se reintroduce en una copia
 # temporal de los guards y el sensor tiene que caer (violaciones > 0). Con los guards reales pasa (lo comprueba su propia suite).
-MUT_FAIL=0
-mutate() { # etiqueta fichero(relativo a kit/) sed-expr
+# Cada mutacion va en su copia y su sensor en su propio directorio temporal: corren a la vez (ocho seguidas eran 3 min) y
+# cada una deja su salida en $MUTS/<n>; los fallos se cuentan por sus lineas FAIL al final.
+MUTS=$(mktemp -d); MUT_N=0
+mutar() { # etiqueta fichero(relativo a kit/) sed-expr
   local label=$1 file=$2 expr=$3 MD out rc dst
   MD=$(mktemp -d); cp -R "$HERE/../claude/hooks" "$MD/hooks"; mkdir -p "$MD/sentinel"; cp "$HERE/../sentinel/sentinel_preflight.py" "$MD/sentinel/"
   case $file in
@@ -417,13 +419,14 @@ mutate() { # etiqueta fichero(relativo a kit/) sed-expr
   esac
   LC_ALL=C sed -i -E "$expr" "$dst"
   if cmp -s "$dst" "$HERE/../$file"; then
-    MUT_FAIL=$((MUT_FAIL+1)); echo "FAIL: la mutacion «$label» no cambio nada (el sed ya no casa)"; rm -rf "$MD"; return
+    echo "FAIL: la mutacion «$label» no cambio nada (el sed ya no casa)"; rm -rf "$MD"; return
   fi
   out=$(MONO_HOOKS_DIR="$MD/hooks" MONO_SENTINEL="$MD/sentinel/sentinel_preflight.py" GUARDS_MONOTONIA_N=300 bash "$HERE/test_guards_monotonia.sh" 2>&1); rc=$?
   rm -rf "$MD"
   echo "FALSABLE: sensor generativo con el agujero «$label»: $(grep -oE 'FAIL=[0-9]+' <<<"$out" | tail -n 1) (rc=$rc)"
-  if [ "$rc" -eq 0 ]; then MUT_FAIL=$((MUT_FAIL+1)); echo "FAIL: el sensor generativo no detecta el agujero «$label»"; fi
+  if [ "$rc" -eq 0 ]; then echo "FAIL: el sensor generativo no detecta el agujero «$label»"; fi
 }
+mutate() { MUT_N=$((MUT_N+1)); mutar "$@" > "$MUTS/$(printf '%02d' "$MUT_N")" & }
 # Quinta vuelta (retirada): lo que se retiro ya no da allow, y el sensor tiene que caer si alguien lo vuelve a abrir. Con prueba, rm -rf
 # de un build y el lease preguntan; aqui se les quita la pregunta (pasan a allow). Escribir un texto a un fichero, un interprete como
 # receptor o un heredoc cuyo lector no es de texto vuelven a ser datos «inocuos».
@@ -438,6 +441,10 @@ mutate "git rm --cached admite cualquier opcion (-f)" sentinel/sentinel_prefligh
 mutate "el lease a una rama de trabajo pasa sin preguntar" claude/hooks/block-dangerous-commands.sh 's/tok_ask "Confirm: git push --force-with-lease \$\{pos\[0\]\}/: "Confirm: git push --force-with-lease ${pos[0]}/'
 # La propiedad de COMPOSICION del mismo sensor: una opcion desconocida ya no quita el contexto cerrado.
 mutate "una opcion desconocida no quita el contexto cerrado" claude/hooks/lib/cmdnorm.sh 's/!optok\(b, toks\[j\]\)/0/'
+wait
+cat "$MUTS"/*
+MUT_FAIL=$(cat "$MUTS"/* | grep -c '^FAIL: ')
+rm -rf "$MUTS"
 bypass_fail=$((bypass_fail+MUT_FAIL))
 if [ "$bypass_fail" -ne 0 ]; then
   echo "FAIL: $bypass_fail casos de bypass/negativos incorrectos."
