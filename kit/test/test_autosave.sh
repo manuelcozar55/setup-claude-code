@@ -235,5 +235,14 @@ A18=$(sed -n 's/^- Persona: «\(.*\)»$/\1/p' <<<"$S18")
 ok "18 persona sin frase completa: ≤ 120 caracteres, «…» al final y cortada tras una palabra entera" "$([ "${#A18}" -le 120 ] && echo cabe),${A18: -1},$([[ $P18 == "${A18%…} "* ]] && echo palabra)" "cabe,…,palabra"
 ok "18 tocados: por la izquierda, con su nombre y sin repetir" "$(sed -n 's/^- Tocados: //p' <<<"$S18")" "…/f.sh, …/tres.md, …/dos.md, …/uno.md"
 
+# 19. Un handoff --auto que muere (timeout: rc 124; set -e: otro rc) no anota nada él: lo anota el hook, con rc y motivo.
+FK=$T/fk; mkdir -p "$FK/hooks" "$FK/bin"; cp "$HOOK/autosave.sh" "$FK/hooks/"; ln -s "$HOOK/lib" "$FK/hooks/lib"
+# shellcheck disable=SC2016  # $RC_FALSO es del handoff falso
+printf '#!/bin/sh\nexit "$RC_FALSO"\n' >"$FK/bin/handoff"; chmod +x "$FK/bin/handoff"
+L0=$(wc -l <"$ALOGF" 2>/dev/null || echo 0)
+jq -cn '{hook_event_name:"SessionEnd",session_id:"s19"}' | RC_FALSO=124 bash "$FK/hooks/autosave.sh"; R1=$?
+jq -cn '{hook_event_name:"Stop",session_id:"s19"}' | RC_FALSO=1 bash "$FK/hooks/autosave.sh"; R2=$?
+ok "19 el hook sale 0 y deja una línea por fallo, con rc y motivo" "$R1,$R2,$(tail -n +"$((L0 + 1))" "$ALOGF" | cut -f2,3,6 | tr '\t\n' '| ')" "0,0,s19|fin|fallo=rc 124: timeout de 5 s s19|stop|fallo=rc 1 "
+
 [ "$FAIL" -eq 0 ] && echo "PASS" || echo "FAIL"
 exit "$FAIL"

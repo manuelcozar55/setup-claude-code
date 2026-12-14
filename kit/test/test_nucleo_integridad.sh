@@ -191,10 +191,10 @@ jq -cn --arg r "$D4" '{hook_event_name:"Stop",cwd:$r,session_id:"sid-A"}' | CLAU
 ok 'B-4: la primera escritura de A (autosave) reclama la tarea' "$(nucleo_dueno "$D4" | cut -d' ' -f1)" sid-A
 (cd "$D4" && CLAUDE_PID=$PB2 bash "$BIN" --desde "$T/d4-b" --sesion sid-B >/dev/null 2>&1); ok 'B-4: B recibe rc 5 y no pisa' "$?,$(command grep -c '^B$' "$D4/.claude/estado/nucleo.md")" '5,0'
 # Sandbox (bwrap, con su propio espacio de PIDs): ni el proceso de esta sesión ni el del dueño (otra sesión, viva) se ven; se
-# simula con dos pids muertos. El dueño ajeno con pid cuenta como vigente: --desde, el autosave y --proyecto no lo pisan ni le
-# quitan el proyecto.
+# simula con dos pids muertos y un .dueno anotado desde otro espacio de PIDs (pidns ajeno, como lo escribe un hook de fuera).
+# El dueño ajeno con pid cuenta como vigente: --desde, el autosave y --proyecto no lo pisan ni le quitan el proyecto.
 sleep 0 & PM=$!; wait "$PM"; sleep 0 & PO=$!; wait "$PO"
-printf 'sesion=sid-A\ndesde=%s\npid=%s\nproceso=ticks:1\n' "$(date +%s)" "$PO" >"$D4/.claude/estado/.dueno"
+printf 'sesion=sid-A\ndesde=%s\npid=%s\nproceso=ticks:1\npidns=pid:[1]\n' "$(date +%s)" "$PO" >"$D4/.claude/estado/.dueno"
 DH=$(cksum <"$D4/.claude/estado/.dueno"); NH=$(cksum <"$D4/.claude/estado/nucleo.md")
 CLAUDE_PID=$PM nucleo_dueno_vigente "$D4" >/dev/null; ok 'sandbox: sin mi pid a la vista, el dueño ajeno con pid es vigente' "$?" 0
 (cd "$D4" && CLAUDE_PID=$PM bash "$BIN" --desde "$T/d4-b" --sesion sid-B >/dev/null 2>&1)
@@ -204,9 +204,18 @@ SLB=$(CLAUDE_PID=$PB2 nucleo_sesion_dir crear); printf 'sid-B\n' >"$SLB/.sesion"
 (cd "$HOME" && CLAUDE_PID=$PM bash "$BIN" --proyecto "$D4" --sesion sid-B --ranura "$SLB" >/dev/null 2>&1)
 ok 'sandbox: --proyecto de otra sesión sale 5 y no le quita el proyecto' "$?,$(cksum <"$D4/.claude/estado/.dueno")" "5,$DH"
 # El mismo proceso tras /clear (otro session_id, su pid en .dueno) sigue siendo el dueño.
-printf 'sesion=sid-viejo\ndesde=%s\npid=%s\nproceso=ticks:1\n' "$(date +%s)" "$PM" >"$D4/.claude/estado/.dueno"
+printf 'sesion=sid-viejo\ndesde=%s\npid=%s\nproceso=ticks:1\npidns=pid:[1]\n' "$(date +%s)" "$PM" >"$D4/.claude/estado/.dueno"
 (cd "$D4" && CLAUDE_PID=$PM bash "$BIN" --desde "$T/d4-b" --sesion sid-nuevo >/dev/null 2>&1)
 ok 'sandbox: el mismo proceso tras /clear sigue siendo el dueño y escribe' "$?,$(command grep -c '^B$' "$D4/.claude/estado/nucleo.md")" '0,1'
+# Fuera del sandbox (el .dueno es de este espacio de PIDs), un CLAUDE_PID heredado de un claude ya muerto no es un sandbox:
+# el dueño ajeno muerto no es vigente y no bloquea (como en a8857aa).
+rm -f -- "$D4/.claude/estado/.dueno"; sleep 300 & PX=$!
+CLAUDE_PID=$PX nucleo_dueno_reclamar "$D4" sid-X; kill "$PX"; wait "$PX" 2>/dev/null
+ok 'fuera del sandbox: el .dueno anota su espacio de PIDs' "$(command grep -c '^pidns=pid:' "$D4/.claude/estado/.dueno")" 1
+CLAUDE_PID=$PM nucleo_dueno_ajeno "$D4" otra >/dev/null; ok 'fuera del sandbox: pid propio muerto y dueño ajeno muerto: no es ajeno (rc 1)' "$?" 1
+printf '## Paso actual\nC\n' >"$T/d4-c"
+(cd "$D4" && CLAUDE_PID=$PM bash "$BIN" --desde "$T/d4-c" --sesion otra >/dev/null 2>&1)
+ok 'fuera del sandbox: con el pid propio muerto, --desde no se bloquea por un dueño muerto' "$?,$(command grep -c '^C$' "$D4/.claude/estado/nucleo.md")" '0,1'
 # M10: un [x] sin comando entre comillas invertidas se archiva con la marca y el CLI lo avisa.
 R=$T/m10; E=$R/.claude/estado; mkdir -p "$E"; git -C "$R" init -q
 # shellcheck disable=SC2016  # Backticks literales.

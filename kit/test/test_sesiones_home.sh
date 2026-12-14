@@ -435,5 +435,17 @@ nuevo; PSP=$NP; C27=$(hook "$HC" "$PSP" startup sid-p27); SSP=$(ls -d "$SES"/*-"
 ok "27 el arranque en ~ dicta --proyecto con --sesion y --ranura (la ranura nace con ese .sesion)" "$(command grep -cF -- "\`handoff --proyecto <ruta> --sesion sid-p27 --ranura $SSP\`" <<<"$C27"),$(cat "$SSP/.sesion" 2>/dev/null)" "1,sid-p27"
 mkrepo "$T/repo27"; ho "$PM" --proyecto "$T/repo27" --sesion sid-p27 --ranura "$SSP" >/dev/null 2>&1; R=$?
 ok "27 esa orden funciona sin el proceso a la vista: vincula y reclama el dueño" "$R,$(sed -n 's/^sesion=//p' "$T/repo27/.claude/estado/.dueno" 2>/dev/null)" "0,sid-p27"
+# Cada rechazo de --ranura sin el proceso a la vista dice su causa; un .sesion que no se puede escribir deja rastro.
+CLAUDE_CODE_SESSION_ID='' ho "$PM" --desde "$(borrador S6)" --ranura "$SSB" >/dev/null 2>"$T/err27"; R=$?
+ok "27 sin --sesion: rc 5 y lo dice" "$R,$(command grep -c 'solo se reconoce por --sesion' "$T/err27")" "5,1"
+rm -f -- "$SSP/.sesion"; mkdir "$SSP/.sesion"   # un directorio: no se puede escribir ni como root
+hook "$HC" "$PSP" clear sid-p28 >/dev/null
+ok "27 .sesion que no se puede escribir: queda en autosave.log" "$(command grep -cF "fallo=no se pudo escribir $SSP/.sesion" "$HOME/.claude/session-logs/autosave.log")" 1
+ho "$PM" --desde "$(borrador S7)" --sesion sid-p28 --ranura "$SSP" >/dev/null 2>"$T/err27"; R=$?
+ok "27 .sesion ilegible: rc 5 y lo dice (no «es de otra sesión»)" "$R,$(command grep -c 'no se puede leer' "$T/err27")" "5,1"
+ln -s "$T" "$SES/zz-enlace"
+ho "$PM" --desde "$(borrador S8)" --sesion sid-c2 --ranura "$SSB" >/dev/null 2>"$T/err27"; R=$?
+ok "27 enlace en sesiones/: rc 1 y lo dice" "$R,$(command grep -c 'hay un enlace simbólico' "$T/err27")" "1,1"
+rm -f -- "$SES/zz-enlace"
 [ "$FAIL" -eq 0 ] && echo "PASS" || echo "FAIL"
 exit "$FAIL"

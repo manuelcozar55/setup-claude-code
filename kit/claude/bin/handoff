@@ -590,7 +590,7 @@ fi
 # ---------------------------------------------------------------- --desde
 # ranura_propia: SES = la ranura que da --ranura, si es de esta sesión; si no, sale sin escribir nada.
 ranura_propia() {
-  local f pid
+  local f pid s
   # El destino explícito solo vale dentro de sesiones/: realpath resuelve «..» y enlaces antes de comparar.
   RBASE=$(realpath -- "${CLAUDE_HOME:-$HOME/.claude}/estado/sesiones" 2>/dev/null) || die 1 "--ranura: no existe ${CLAUDE_HOME:-$HOME/.claude}/estado/sesiones"
   SES=$(realpath -- "$RANURA_ARG" 2>/dev/null) && [ -d "$SES" ] && [ "$(dirname "$SES")" = "$RBASE" ] || die 1 "--ranura «$RANURA_ARG» no es una ranura dentro de $RBASE: no escribo nada"
@@ -602,8 +602,11 @@ ranura_propia() {
   # de la sesión no existe. Vale entonces el session_id que los hooks, desde fuera, dejan en .sesion en cada arranque,
   # /clear, resume y compactación (nucleo_sesion_anotar). Con el proceso visible, o con sesiones/ insegura, no.
   if [ -z "$MIA" ] && ! { pid=$(nucleo_sesion_pid) && _nucleo_proceso_id "$pid" >/dev/null; }; then
-    nucleo_estado_seguro "${CLAUDE_HOME:-$HOME/.claude}/estado/sesiones" && [ -n "$SESION" ] && [ "$(cat "$SES/.sesion" 2>/dev/null)" = "$SESION" ] && return 0
-    die 5 "--ranura «$RANURA_ARG» es de otra sesión (sin el proceso a la vista, su .sesion no es «${SESION:-}»): no escribo nada"
+    nucleo_estado_seguro "${CLAUDE_HOME:-$HOME/.claude}/estado/sesiones" || die 1 "--ranura: hay un enlace simbólico en ${CLAUDE_HOME:-$HOME/.claude}/estado/sesiones, dentro o en su ruta: no escribo nada"
+    [ -n "$SESION" ] || die 5 "--ranura «$RANURA_ARG»: sin el proceso a la vista (sandbox) la propia solo se reconoce por --sesion ID (o CLAUDE_CODE_SESSION_ID), y no hay: no escribo nada"
+    s=$(cat "$SES/.sesion" 2>/dev/null) || die 5 "--ranura «$RANURA_ARG»: sin el proceso a la vista solo se reconoce por su .sesion, y no se puede leer (la escriben los hooks; si falló, consta en ${CLAUDE_HOME:-$HOME/.claude}/session-logs/autosave.log): no escribo nada"
+    [ "$s" != "$SESION" ] || return 0
+    die 5 "--ranura «$RANURA_ARG» es de otra sesión (sin el proceso a la vista, su .sesion no es «$SESION»): no escribo nada"
   fi
   die 5 "--ranura «$RANURA_ARG» es de otra sesión${MIA:+; la tuya es $MIA}: no escribo nada"
 }
