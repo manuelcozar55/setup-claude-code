@@ -51,7 +51,7 @@ const answered = (text: string) => ({ value: { isAnswered: true, text, usage: {}
 function repo(
   on: Parameters<TestBody>[1],
   files: Record<string, string>,
-  opts: { linked?: string; root?: string; tops?: Record<string, string>; links?: string[]; isRepo?: boolean; top?: string; cwd?: string; home?: string; env?: string; autonomo?: string; cli?: number[]; stderr?: string; noBin?: boolean; statePath?: string; claudeHome?: string; stateFails?: boolean; noProject?: boolean; session?: () => string; live?: number | (() => number); bloquea?: () => string; beforeState?: (count: number) => Promise<void>; migrateCode?: number; tope?: number; estadoMd?: string; avisos?: string[]; recibo?: Record<string, unknown> } = {},
+  opts: { linked?: string; root?: string; tops?: Record<string, string>; links?: string[]; isRepo?: boolean; top?: string; cwd?: string; home?: string; env?: string; autoWindow?: string; autonomo?: string; cli?: number[]; stderr?: string; noBin?: boolean; statePath?: string; claudeHome?: string; stateFails?: boolean; noProject?: boolean; session?: () => string; live?: number | (() => number); bloquea?: () => string; beforeState?: (count: number) => Promise<void>; migrateCode?: number; tope?: number; estadoMd?: string; avisos?: string[]; recibo?: Record<string, unknown> } = {},
 ) {
   clears = 0
   let stateReads = 0
@@ -70,6 +70,7 @@ function repo(
     if (a === 'printenv HOME') return ok(home)
     if (a === 'printenv CLAUDE_HOME') return ok(opts.claudeHome ?? '')
     if (a === 'printenv COCKPIT_AUTO_HANDOFF') return opts.env ? ok(opts.env) : no()
+    if (a === 'printenv CLAUDE_CODE_AUTO_COMPACT_WINDOW') return opts.autoWindow ? ok(opts.autoWindow) : no()
     if (a === 'printenv COCKPIT_AUTONOMO') return opts.autonomo ? ok(opts.autonomo) : no()
     if (a.includes('--show-toplevel')) {
       const found = opts.tops ? opts.tops[e.argv[2] ?? ''] : opts.isRepo === false ? undefined : opts.top ?? '/work/proyecto'
@@ -595,7 +596,7 @@ const VOUCHED = `AUTORIZADO: sí\n${PLAN}`
 // The engine beneath the mod: usage (limit 180k = 200k - 20k buffer), agents, fork, clear and fill.
 function auto(
   on: Parameters<TestBody>[1],
-  o: { tokens: number | (() => number); window?: number; agents?: { id: string; status: string }[]; beforeAgents?: () => Promise<void>; usageFailsAfter?: number; forkText?: string | ((prompt: string) => string); nothingToFork?: number; fill?: { isFilled: boolean; refusal?: 'dialog' } | 'throws'; clearFails?: boolean; draft?: string | (() => string); beforeFork?: () => Promise<void>; afterClear?: () => Promise<void> },
+  o: { tokens: number | (() => number); raw?: number; window?: number; agents?: { id: string; status: string }[]; beforeAgents?: () => Promise<void>; usageFailsAfter?: number; forkText?: string | ((prompt: string) => string); nothingToFork?: number; fill?: { isFilled: boolean; refusal?: 'dialog' } | 'throws'; clearFails?: boolean; draft?: string | (() => string); beforeFork?: () => Promise<void>; afterClear?: () => Promise<void> },
 ) {
   const seen = { forks: 0, cleared: 0, fills: [] as string[], toasts: [] as string[], logs: [] as string[], usageCalls: 0 }
   clears = 0
@@ -608,7 +609,7 @@ function auto(
       context: {
         tokens: typeof o.tokens === 'function' ? o.tokens() : o.tokens,
         window: o.window ?? 1_000_000,
-        breakdown: { totalTokens: typeof o.tokens === 'function' ? o.tokens() : o.tokens, rawMaxTokens: 200_000, categories: [{ kind: 'buffer', name: 'Autocompact buffer', tokens: 20_000 }] },
+        breakdown: { totalTokens: typeof o.tokens === 'function' ? o.tokens() : o.tokens, rawMaxTokens: o.raw ?? 200_000, categories: [{ kind: 'buffer', name: 'Autocompact buffer', tokens: o.raw ? 33_000 : 20_000 }] },
       },
     },
     } as never
@@ -688,6 +689,27 @@ test('handoff automático: en un repo, al cruzar el umbral, guarda sin limpiar y
   expect(seen.toasts.some(t => t.includes('handoff automático'))).toBe(true)
   // Saved without /clear: the fill's title would be paid for nothing.
   expect(seen.forks).toBe(1)
+})
+
+// 160k contra 250k - 33k de buffer = 74 %, sobre el 70 %; contra 1M no llegaría al 16 %.
+test('ventana de autocompactación: con CLAUDE_CODE_AUTO_COMPACT_WINDOW el % se mide contra ella y el handoff se dispara', async ($, on) => {
+  const clock = mock.clock(on)
+  const seen = auto(on, { tokens: 160_000, raw: 1_000_000 })
+  repo(on, { [`${EST}/nucleo.md`]: PREV }, { autoWindow: '250000' })
+  await $.turn.complete(DONE_TURN)
+  await clock.advance(400)
+  await clock.advance(400)
+  expect(seen.forks).toBe(1)
+})
+
+test('ventana de autocompactación: sin la variable el límite sigue siendo el del modelo y no se dispara', async ($, on) => {
+  const clock = mock.clock(on)
+  const seen = auto(on, { tokens: 160_000, raw: 1_000_000 })
+  repo(on, { [`${EST}/nucleo.md`]: PREV })
+  await $.turn.complete(DONE_TURN)
+  await clock.advance(400)
+  await clock.advance(400)
+  expect(seen.forks).toBe(0)
 })
 
 test('/clear diferido: el siguiente mensaje se retiene, se limpia y se reenvía como de la persona con la respuesta anterior como datos', async ($, on) => {

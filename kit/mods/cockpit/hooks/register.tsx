@@ -267,11 +267,14 @@ async function refreshCtx($: $, withBreakdown: boolean) {
   const u = await $.session.usage(withBreakdown || !prev ? { breakdown: 'summary' } : undefined)
   const b = u.context.breakdown
   const rate = (kind: string) => u.rateLimits.find(r => r.kind === kind)?.percentUsed
+  // El CLI autocompacta hacia CLAUDE_CODE_AUTO_COMPACT_WINDOW, no hacia la ventana del modelo: el % debe medirse contra ella.
+  const win = b ? (await $.process.run(['printenv', 'CLAUDE_CODE_AUTO_COMPACT_WINDOW']).catch(() => null))?.stdout.trim() ?? '' : ''
+  const cap = /^\d+$/.test(win) ? Number(win) : Infinity
   const next: Ctx = {
     tokens: u.context.tokens ?? b?.totalTokens ?? 0,
     window: u.context.window,
     limit: b
-      ? b.rawMaxTokens - b.categories.filter(c => c.kind === 'buffer').reduce((s, c) => s + c.tokens, 0)
+      ? Math.min(b.rawMaxTokens, cap) - b.categories.filter(c => c.kind === 'buffer').reduce((s, c) => s + c.tokens, 0)
       : (prev?.limit ?? u.context.window),
     usd: u.cost?.usd,
     rate5h: rate('five_hour'),
