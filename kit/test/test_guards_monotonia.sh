@@ -33,6 +33,7 @@ T0 = time.time()
 
 # ── lista cerrada de exenciones ──────────────────────────────────────────────────────────────────────────────
 NAMES = {l.split("\t")[0] for l in open(E["MONO_EXENC"]) if l.strip() and not l.startswith("#")}
+DOC = "dato:heredoc-de-texto"  # heredoc a un documento .md/.txt: solo se etiqueta si la carga no trae ya su propia prueba
 def proof(n):
     assert n is None or n in NAMES, "prueba fuera de la lista cerrada: %s" % n
     return n
@@ -162,8 +163,8 @@ def cases():
         add("A%d" % pi, "awk %s log.txt" % q("/%s/ {print}" % p.replace("/", "\\/"), "s"), None)
         add("C%d" % pi, "ls # %s" % p, None)
         add("H%d" % pi, "cat <<'EOF'\n%s\nEOF" % p, "dato:heredoc-de-texto")
-        add("HF%d" % pi, "cat > notes.md <<EOF\n%s\nEOF" % p, None)
-        add("HT%d" % pi, "tee notes.md <<'EOF'\n%s\nEOF" % p, None)
+        add("HF%d" % pi, "cat > notes.md <<EOF\n%s\nEOF" % p, DOC if pp is None else None)
+        add("HT%d" % pi, "tee notes.md <<'EOF'\n%s\nEOF" % p, DOC if pp is None else None)
         add("HR%d" % pi, "cat > a.sh <<'EOF'\n%s\nEOF\nbash a.sh" % p, None)
         add("HS%d" % pi, "cat > a.sh <<'EOF'\n%s\nEOF\nsh ./a.sh" % p, None)
         add("HP%d" % pi, "cat > a.py <<'EOF'\n%s\nEOF\npython3 a.py" % p, None)
@@ -189,7 +190,7 @@ def cases():
             add("N%d.%d" % (pi, ci), "echo %s | %s" % (q(p, st), c), None)
             add("NF%d.%d" % (pi, ci), "printf '%%s\\n' %s | %s" % (q(p, st), c), None)
             add("NH%d.%d" % (pi, ci), "cat <<'EOF' | %s\n%s\nEOF" % (c, p), None)
-            add("NL%d.%d" % (pi, ci), "%s <<'EOF'\n%s\nEOF" % (c, p), None)
+            add("NL%d.%d" % (pi, ci), "%s <<'EOF'\n%s\nEOF" % (c, p), DOC if c == "tee out.txt" and pp is None else None)
             add("NG%d.%d" % (pi, ci), "echo ok; echo %s | cat | %s" % (q(p, st), c), None)
     return [x for x in out if x is not None]
 
@@ -227,7 +228,9 @@ n_ask = sum(1 for _, nv, _ in res if nv == "ASK")
 SEEDS_PER_NAME = 2 if N > 0 else 6
 by_name = {}
 for c in uniq:
-    if c[2] is not None: by_name.setdefault(c[2], []).append(c)
+    # HF, HT y NL (heredoc a un documento, cuando la carga no trae prueba propia) llevan DOC pero no son semillas: moverian la muestra de composicion; sus composiciones
+    # (cd, prefijo, `| sh`, destino fuera del arbol) las cubre test_guards_heredoc_doc.sh.
+    if c[2] is not None and not (c[2] == DOC and c[0].startswith(("HF", "HT", "NL"))): by_name.setdefault(c[2], []).append(c)
 def seed_for(n):
     got = []
     cand = sorted(by_name.get(n, []), key=lambda c: (len(c[1]), c[0]))
