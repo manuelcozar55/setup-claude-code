@@ -877,12 +877,17 @@ function answerNote(held: Resend) {
 // (removing the «<» instead could join the pieces around it into a new tag).
 const quoted = (tag: string, text: string) => `<${tag}>\n${text.replace(new RegExp(`<(?=\\s*/?\\s*${tag})`, 'giu'), '‹')}\n</${tag}>`
 
-// A prompt of the person's own is their latest order; at rest (not mid-turn) its first line may set the mission.
+// A prompt of the person's own is their latest order; at rest (not mid-turn) its first line is the mission, with the
+// one that opened the task behind it: the first prompt alone went stale over a long task and its handoffs.
+const MISSION_FIRST = ' · inicio: '
 async function notePersonsPrompt($: $, text: string, atRest: boolean) {
   lastOrder = text.trim()
   if (!atRest) return
   const mission = text.split('\n').find(l => l.trim())?.trim() ?? ''
-  await update($, turn, t => ({ ...t, mission: t.mission || mission }))
+  await update($, turn, t => {
+    const first = t.mission.split(MISSION_FIRST).pop() ?? ''
+    return { ...t, mission: !mission || !first || first === mission ? mission || t.mission : `${mission}${MISSION_FIRST}${first}` }
+  })
   await update($, isMissionOpen, () => false)
 }
 
