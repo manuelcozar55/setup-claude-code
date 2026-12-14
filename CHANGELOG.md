@@ -24,7 +24,6 @@ los transcripts solo guardan 14 días, así que la columna «antes» es corta).
 ### Seguridad
 
 - Guards: ya no toman por cuerpo de heredoc lo que bash ejecuta. Un delimitador con comillas a trozos (`<<'E'OF`, `<<E"O"F`, `<<E\OF`, `<<EOF""`) o un `<<` dentro de `${ }`, `$[ ]` o `(( ))` se analiza como órdenes; pasaban sin decisión desde versiones anteriores a esta
-- `lib/cmdnorm.sh`: el heredoc a un documento `.md`/`.txt` solo es dato si no le sigue ninguna orden (`cp notas.md .git/hooks/pre-commit` lo llevaba a donde se ejecuta), y `tee -- -x.sh` no cuenta como documento
 
 ### Añadido
 
@@ -35,7 +34,7 @@ los transcripts solo guardan 14 días, así que la columna «antes» es corta).
 
 ### Arreglado
 
-- `lib/cmdnorm.sh`: el cuerpo de un heredoc que se escribe a un documento (`cat > notas.md <<'EOF'`, `tee notas.md <<'EOF'`; `.md`/`.txt`, ruta relativa sin `..` ni componentes ocultos, ni `CMakeLists.txt`) vuelve a ser dato, así que la prosa que cita `rm -rf` o `git push --force` ya no se deniega (era el falso positivo declarado de la quinta vuelta). Sigue juzgándose como orden el heredoc a un `.sh` o sin extensión, a un shell o `| sh`, a una ruta fuera del árbol o con `~`/`$`, tras un `cd`/prefijo `VAR=`/`!`, con una orden peligrosa en la misma línea o después, y el `$( )` o las comillas invertidas de un cuerpo sin entrecomillar. Sentinel (opcional) conserva su propio análisis. Corpus nuevo en `test_guards_heredoc_doc.sh`
+- `lib/cmdnorm.sh`: el cuerpo de un heredoc que se escribe a un documento vuelve a ser dato, así que la prosa que cita `rm -rf` o `git push --force` ya no se deniega (era el falso positivo declarado de la quinta vuelta). Es una lista blanca: solo cuando la orden entera es `cat > DOC <<'D'`, `cat <<'D' > DOC` o `tee [-a] DOC <<'D'`, con `DOC` un `.md`/`.txt` de ruta relativa sin `..` ni componentes ocultos (ni `CMakeLists.txt`), el delimitador entrecomillado y como última línea, y sin bytes de control. Cualquier otra forma, `<<EOF` sin comillas incluido, se juzga como antes. Sentinel (opcional) conserva su propio análisis. Corpus nuevo en `test_guards_heredoc_doc.sh`
 - Cockpit: el % de contexto se mide contra `min(ventana, CLAUDE_CODE_AUTO_COMPACT_WINDOW) − 33 000`, la misma cuenta que `nucleo_ctx`, también cuando el motor no da desglose: con la ventana de 1M el handoff automático no saltaba nunca y la sesión acababa compactando
 - Cockpit: el handoff automático ya no falla en silencio: cada vez que no salta, salta o algo impide guardar o limpiar, deja una línea en `~/.claude/session-logs/handoff-cockpit.log` (fecha, sesión, evento, motivo, % de contexto); el fichero se añade sin pisar a otras sesiones
 - Cockpit: el handoff automático ya no da por guardado un cruce del umbral en el que no llegó a guardar (un turno que empezaba en los 300 ms previos lo dejaba sin saltar hasta compactar), y los `/clear` que no ocurren (misma sesión, diferido descartado por un turno) quedan en la traza
