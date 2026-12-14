@@ -285,14 +285,12 @@ ck "$(echo "$out" | grep -c '^WARN .*2\.1\.292.*2\.1\.295.*onFailure')" "1" "doc
 ck "$(echo "$out" | grep -c 'onFailure')" "1" "el aviso de onFailure sale una sola vez"
 set +e; out="$(PATH="$tmp/fk-2.2.0:$PATH" dr)"; set -e
 ck "$(echo "$out" | grep -c 'onFailure')" "0" "claude 2.2.0 no da el aviso de onFailure"
+# Un ln por directorio y no uno por binario (con el PATH de Windows de WSL, 8.400 enlaces y 70 s); el primero del PATH gana.
 farm="$tmp/sinclaude"; mkdir -p "$farm"
 IFS=: read -ra dirs <<< "$PATH"
 for d in "${dirs[@]}"; do
   [ -d "$d" ] || continue
-  for f in "$d"/*; do
-    b="${f##*/}"
-    [ -e "$f" ] && [ "$b" != claude ] && [ ! -e "$farm/$b" ] && ln -s "$f" "$farm/$b"
-  done
+  find -H "$d" -mindepth 1 -maxdepth 1 ! -xtype l ! -name claude -print0 | xargs -0 -r ln -s -t "$farm" 2>/dev/null || true
 done
 ck "$(PATH="$farm" bash -c 'command -v claude >/dev/null 2>&1 && echo y || echo n')" "n" "el PATH de la granja no tiene claude (falsabilidad del caso)"
 set +e; out="$(PATH="$farm" dr)"; set -e

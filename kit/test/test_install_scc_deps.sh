@@ -80,12 +80,10 @@ ck "$(find "$H3" -path "$H3/.claude/backups" -prune -o -type f -print -o -type l
 
 # ---- 11. dependencias con PATH recortado
 mkdir -p "$tmp/path-sinpy" "$tmp/path-sinjq" "$tmp/path-singit"
+# Un ln por directorio y no uno por binario (eran 10 s de la suite); sin -f, el primero gana.
 for d in /usr/bin /bin; do
-  for f in "$d"/*; do
-    b="${f##*/}"; [ -x "$f" ] && [ -f "$f" ] || continue
-    case "$b" in python*|pydoc*|py3*) continue ;; esac
-    [ -e "$tmp/path-sinpy/$b" ] || ln -s "$f" "$tmp/path-sinpy/$b"
-  done
+  find -H "$d" -mindepth 1 -maxdepth 1 -xtype f -executable ! -name 'python*' ! -name 'pydoc*' ! -name 'py3*' -print0 \
+    | xargs -0 -r ln -s -t "$tmp/path-sinpy" 2>/dev/null
 done
 cp -a "$tmp/path-sinpy/." "$tmp/path-sinjq/"; rm -f "$tmp/path-sinjq/jq"
 cp -a "$tmp/path-sinpy/." "$tmp/path-singit/"; rm -f "$tmp/path-singit/git"

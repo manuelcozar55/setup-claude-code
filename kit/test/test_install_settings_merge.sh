@@ -171,14 +171,13 @@ ck "$(grep -c mio "$(find "$CLAUDE_HOME/backups" -name settings.json)")" "1" "JS
 # Un PATH sin jq y con todo lo demas: una granja de symlinks a cada binario del PATH real,
 # saltando jq. Es la unica forma de que `command -v jq` falle DE VERDAD dentro de install.sh
 # (un jq no ejecutable, o una funcion exportada, no lo consiguen).
+# Un ln por directorio y no uno por binario: con el PATH de Windows de WSL eran 8.400 enlaces y 70 s. Sin -f, el primero
+# del PATH gana, como en la busqueda real; los que ya existen fallan sin ruido.
 farm="$tmp/nojq"; mkdir -p "$farm"
 IFS=: read -ra dirs <<< "$PATH"
 for d in "${dirs[@]}"; do
   [ -d "$d" ] || continue
-  for f in "$d"/*; do
-    b="${f##*/}"
-    [ -e "$f" ] && [ "$b" != jq ] && [ ! -e "$farm/$b" ] && ln -s "$f" "$farm/$b"
-  done
+  find -H "$d" -mindepth 1 -maxdepth 1 ! -xtype l ! -name jq -print0 | xargs -0 -r ln -s -t "$farm" 2>/dev/null || true
 done
 seed g <<'EOF'
 { "statusLine": { "command": "mio" } }
