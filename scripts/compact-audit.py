@@ -66,7 +66,9 @@ def main():
             m = recs[i].get("compactMetadata") or {}
             trig[m.get("trigger", "?")] += 1
             if m.get("durationMs"): dur.append(m["durationMs"] / 1000)
-            pre, post = m.get("preTokens"), m.get("postTokens")
+            # postTokens omite lo que se reenvía siempre (prompt, herramientas, CLAUDE.md: ~60k): manda el 1.er usage real.
+            pre = m.get("preTokens")
+            post = next((usage_tot(r) for r in recs[i + 1:] if r.get("type") == "assistant" and usage_tot(r)), None)
             if pre and post: destr.append(1 - post / pre)
             n_h = 0
             for r in recs[prev:i]:
