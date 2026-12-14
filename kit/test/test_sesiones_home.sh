@@ -261,7 +261,8 @@ sleep 300 & PY=$!; PIDS+=("$PY")
 ok "21 resume desde otro proceso (el dueño murió) adopta la ranura y la inyecta" "$(hook "$HC" "$PY" resume sid-x | command grep -c "<nucleo-datos .*sesiones/.*-$PY/")" 1
 ok "21 la ranura ahora lleva el pid nuevo y su .proceso" "$(find "$SES" -maxdepth 1 -name "*-$PY" | wc -l | tr -d ' '),$(find "$SES" -maxdepth 1 -name "*-$PX" | wc -l | tr -d ' ')" "1,0"
 sleep 300 & PZ=$!; PIDS+=("$PZ")
-ok "21 startup no adopta" "$(hook "$HC" "$PZ" startup sid-x >/dev/null; find "$SES" -maxdepth 1 -name "*-$PZ" | wc -l | tr -d ' ')" 0
+# (la ranura vacía de PZ sí puede nacer: el índice dicta `--proyecto` con su --ranura)
+ok "21 startup no adopta" "$(hook "$HC" "$PZ" startup sid-x >/dev/null; find "$SES" -path "*-$PZ/nucleo.md" | wc -l | tr -d ' '),$(find "$SES" -path "*-$PY/nucleo.md" | wc -l | tr -d ' ')" "0,1"
 
 # ---- 2.1.0: vínculo de una sesión de ~ con un proyecto (`handoff --proyecto`, D1-D5). Los «sin vínculo» de arriba son el criterio 1.
 mkrepo() { mkdir -p "$1"; git -C "$1" init -q; git -C "$1" -c user.email=t@t -c user.name=t commit -q --allow-empty -m inicial; }
@@ -430,5 +431,9 @@ ho "$PM" --desde "$(borrador S4)" --sesion otra --ranura "$SSB" >/dev/null 2>"$T
 ok "27 proceso no visible y otra sesión: rc 5, lo dice y nada cambia" "$R,$(command grep -c 'su .sesion no es «otra»' "$T/err27"),$(dirh "$SSB")" "5,1,$H27"
 ho "$PB" --desde "$(borrador S5)" --sesion sid-c2 --ranura "$SSB" >/dev/null 2>&1; R=$?
 ok "27 con otro proceso a la vista manda el proceso aunque .sesion coincida: rc 5 y nada cambia" "$R,$(dirh "$SSB")" "5,$H27"
+nuevo; PSP=$NP; C27=$(hook "$HC" "$PSP" startup sid-p27); SSP=$(ls -d "$SES"/*-"$PSP" 2>/dev/null)
+ok "27 el arranque en ~ dicta --proyecto con --sesion y --ranura (la ranura nace con ese .sesion)" "$(command grep -cF -- "\`handoff --proyecto <ruta> --sesion sid-p27 --ranura $SSP\`" <<<"$C27"),$(cat "$SSP/.sesion" 2>/dev/null)" "1,sid-p27"
+mkrepo "$T/repo27"; ho "$PM" --proyecto "$T/repo27" --sesion sid-p27 --ranura "$SSP" >/dev/null 2>&1; R=$?
+ok "27 esa orden funciona sin el proceso a la vista: vincula y reclama el dueño" "$R,$(sed -n 's/^sesion=//p' "$T/repo27/.claude/estado/.dueno" 2>/dev/null)" "0,sid-p27"
 [ "$FAIL" -eq 0 ] && echo "PASS" || echo "FAIL"
 exit "$FAIL"

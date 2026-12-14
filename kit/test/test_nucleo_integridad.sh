@@ -5,7 +5,7 @@ BIN=$HERE/../claude/bin/handoff
 HOOK=$HERE/../claude/hooks
 T=$(mktemp -d)
 trap 'kill $(jobs -p) 2>/dev/null; find "$T" -depth -delete' EXIT
-export HOME=$T/home; unset CLAUDE_PROJECT_DIR
+export HOME=$T/home; unset CLAUDE_PROJECT_DIR CLAUDE_PID
 mkdir -p "$HOME" "$T/repo/.claude/estado"
 git -C "$T/repo" init -q
 R=$T/repo; E=$R/.claude/estado
@@ -190,6 +190,23 @@ printf 'cambio\n' >"$D4/trabajo.md"
 jq -cn --arg r "$D4" '{hook_event_name:"Stop",cwd:$r,session_id:"sid-A"}' | CLAUDE_PID=$PA2 bash "$BIN" --auto --json >/dev/null 2>&1
 ok 'B-4: la primera escritura de A (autosave) reclama la tarea' "$(nucleo_dueno "$D4" | cut -d' ' -f1)" sid-A
 (cd "$D4" && CLAUDE_PID=$PB2 bash "$BIN" --desde "$T/d4-b" --sesion sid-B >/dev/null 2>&1); ok 'B-4: B recibe rc 5 y no pisa' "$?,$(command grep -c '^B$' "$D4/.claude/estado/nucleo.md")" '5,0'
+# Sandbox (bwrap, con su propio espacio de PIDs): ni el proceso de esta sesión ni el del dueño (otra sesión, viva) se ven; se
+# simula con dos pids muertos. El dueño ajeno con pid cuenta como vigente: --desde, el autosave y --proyecto no lo pisan ni le
+# quitan el proyecto.
+sleep 0 & PM=$!; wait "$PM"; sleep 0 & PO=$!; wait "$PO"
+printf 'sesion=sid-A\ndesde=%s\npid=%s\nproceso=ticks:1\n' "$(date +%s)" "$PO" >"$D4/.claude/estado/.dueno"
+DH=$(cksum <"$D4/.claude/estado/.dueno"); NH=$(cksum <"$D4/.claude/estado/nucleo.md")
+CLAUDE_PID=$PM nucleo_dueno_vigente "$D4" >/dev/null; ok 'sandbox: sin mi pid a la vista, el dueño ajeno con pid es vigente' "$?" 0
+(cd "$D4" && CLAUDE_PID=$PM bash "$BIN" --desde "$T/d4-b" --sesion sid-B >/dev/null 2>&1)
+ok 'sandbox: --desde de otra sesión sale 5 y no pisa nucleo ni dueño' "$?,$(cksum <"$D4/.claude/estado/nucleo.md"),$(cksum <"$D4/.claude/estado/.dueno")" "5,$NH,$DH"
+ok 'sandbox: el autosave de otra sesión se omite por dueño ajeno' "$(jq -cn --arg r "$D4" '{hook_event_name:"Stop",cwd:$r,session_id:"sid-B"}' | CLAUDE_PID=$PM bash "$BIN" --auto --json 2>/dev/null | jq -r .omitido),$(cksum <"$D4/.claude/estado/.dueno")" "dueño ajeno,$DH"
+SLB=$(CLAUDE_PID=$PB2 nucleo_sesion_dir crear); printf 'sid-B\n' >"$SLB/.sesion"
+(cd "$HOME" && CLAUDE_PID=$PM bash "$BIN" --proyecto "$D4" --sesion sid-B --ranura "$SLB" >/dev/null 2>&1)
+ok 'sandbox: --proyecto de otra sesión sale 5 y no le quita el proyecto' "$?,$(cksum <"$D4/.claude/estado/.dueno")" "5,$DH"
+# El mismo proceso tras /clear (otro session_id, su pid en .dueno) sigue siendo el dueño.
+printf 'sesion=sid-viejo\ndesde=%s\npid=%s\nproceso=ticks:1\n' "$(date +%s)" "$PM" >"$D4/.claude/estado/.dueno"
+(cd "$D4" && CLAUDE_PID=$PM bash "$BIN" --desde "$T/d4-b" --sesion sid-nuevo >/dev/null 2>&1)
+ok 'sandbox: el mismo proceso tras /clear sigue siendo el dueño y escribe' "$?,$(command grep -c '^B$' "$D4/.claude/estado/nucleo.md")" '0,1'
 # M10: un [x] sin comando entre comillas invertidas se archiva con la marca y el CLI lo avisa.
 R=$T/m10; E=$R/.claude/estado; mkdir -p "$E"; git -C "$R" init -q
 # shellcheck disable=SC2016  # Backticks literales.
