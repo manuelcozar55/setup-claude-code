@@ -7,36 +7,41 @@ etiquetado.
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-14
+
+### Cifras
+
+Uso real, salida de `efectividad --antes 2026-12-01 --markdown` (2026-11-14 → 2026-12-15, 90 sesiones;
+los transcripts solo guardan 14 días, así que la columna «antes» es corta).
+
+| Cifra | antes 2026-12-01 | después |
+|---|---|---|
+| Compactaciones por día activo | 2.0 (4 en 2 días) | 1.8 (11 en 6 días) |
+| Frescura de nucleo.md al compactar (≤30 min) | 58.0 % (n=243) | 92.0 % (n=50) |
+| Correcciones de la persona (heurística léxica) | 31.6 % (6/19 mensajes) | 40.7 % (83/204 mensajes) |
+| Falsos positivos revelados (reformulado <60 s) | 80.0 % (8/10 bloqueos) | 94.1 % (16/17 bloqueos) |
+
+### Seguridad
+
+- Guards: ya no toman por cuerpo de heredoc lo que bash ejecuta. Un delimitador con comillas a trozos (`<<'E'OF`, `<<E"O"F`, `<<E\OF`, `<<EOF""`) o un `<<` dentro de `${ }`, `$[ ]` o `(( ))` se analiza como órdenes; pasaban sin decisión desde versiones anteriores a esta
+- `lib/cmdnorm.sh`: el heredoc a un documento `.md`/`.txt` solo es dato si no le sigue ninguna orden (`cp notas.md .git/hooks/pre-commit` lo llevaba a donde se ejecuta), y `tee -- -x.sh` no cuenta como documento
+
 ### Añadido
 
+- Cockpit: el Agent Dock marca `● LIVE` mientras queda trabajo en segundo plano (un shell con `run_in_background`, Ctrl+B o el que el timeout pasa a fondo, un `Monitor`), con su sección «En segundo plano»; sale con `TaskStop` o cuando la lista de trabajo en vuelo que traen `Stop`/`SubagentStop` ya no lo nombra
+- Cockpit: cada agente sale en cuanto se lanza (`agent.spawn`) y su fila lleva modelo y tokens; un subagente en `waiting` dice qué tarea de fondo espera
 - Pieza opcional `sandbox` (`install.sh --con sandbox`): fusiona en `settings.json` una clave `sandbox` estricta (`kit/sandbox/sandbox.json`) sin pisar una que ya tengas, y avisa de que corta `git push` por SSH y la red privada. `doctor.sh` dice si el sandbox está activo y qué le falta (`bwrap`, `socat`, `failIfUnavailable`); el kit no instala nada del sistema. `uninstall.sh --kit --pieza sandbox` solo retira la clave si sigue siendo la del kit. Tests: `test_install_sandbox.sh`.
 - `kit/docs/14-capas.md`: qué hace cada capa (scc, capa-ia, mando), en qué orden se instalan y quién gana ante un solape.
 
 ### Arreglado
 
 - `lib/cmdnorm.sh`: el cuerpo de un heredoc que se escribe a un documento (`cat > notas.md <<'EOF'`, `tee notas.md <<'EOF'`; `.md`/`.txt`, ruta relativa sin `..` ni componentes ocultos, ni `CMakeLists.txt`) vuelve a ser dato, así que la prosa que cita `rm -rf` o `git push --force` ya no se deniega (era el falso positivo declarado de la quinta vuelta). Sigue juzgándose como orden el heredoc a un `.sh` o sin extensión, a un shell o `| sh`, a una ruta fuera del árbol o con `~`/`$`, tras un `cd`/prefijo `VAR=`/`!`, con una orden peligrosa en la misma línea o después, y el `$( )` o las comillas invertidas de un cuerpo sin entrecomillar. Sentinel (opcional) conserva su propio análisis. Corpus nuevo en `test_guards_heredoc_doc.sh`
-
-## [3.2.0] - 2026-12-04
-
-### Cifras
-
-Uso real, salida de `efectividad --antes 2026-12-01 --markdown` (2026-11-04 → 2026-12-05, 402 sesiones;
-la columna «después» son 4 días, muestra corta).
-
-| Cifra | antes 2026-12-01 | después |
-|---|---|---|
-| Compactaciones por día activo | 10.5 (136 en 13 días) | 2.0 (8 en 4 días) |
-| Frescura de nucleo.md al compactar (≤30 min) | 72.6 % (n=574) | 90.5 % (n=42) |
-| Correcciones de la persona (heurística léxica) | 50.4 % (739/1467 mensajes) | 41.8 % (76/182 mensajes) |
-| Falsos positivos revelados (reformulado <60 s) | 77.3 % (51/66 bloqueos) | 92.3 % (12/13 bloqueos) |
-
-### Añadido
-
-- Cockpit: el Agent Dock marca `● LIVE` mientras queda trabajo en segundo plano (un shell con `run_in_background`, Ctrl+B o el que el timeout pasa a fondo, un `Monitor`), con su sección «En segundo plano»; sale con `TaskStop` o cuando la lista de trabajo en vuelo que traen `Stop`/`SubagentStop` ya no lo nombra
-- Cockpit: cada agente sale en cuanto se lanza (`agent.spawn`) y su fila lleva modelo y tokens; un subagente en `waiting` dice qué tarea de fondo espera
-
-### Arreglado
-
+- Cockpit: el % de contexto se mide contra `min(ventana, CLAUDE_CODE_AUTO_COMPACT_WINDOW) − 33 000`, la misma cuenta que `nucleo_ctx`, también cuando el motor no da desglose: con la ventana de 1M el handoff automático no saltaba nunca y la sesión acababa compactando
+- Cockpit: el handoff automático ya no falla en silencio: cada vez que no salta, salta o algo impide guardar o limpiar, deja una línea en `~/.claude/session-logs/handoff-cockpit.log` (fecha, sesión, evento, motivo, % de contexto)
+- Cockpit: el `/clear` autónomo guarda antes la respuesta final entera en `ultima-respuesta.md` junto al nucleo (si no puede, no limpia) y la banda da la ruta; la misión de la continuación muestra el último encargo, con el inicial detrás
+- `handoff --desde --ranura` funciona dentro del sandbox: la ranura propia se reconoce por `.sesion`, que los hooks mantienen con el session_id vigente tras `/clear`; el aviso tras compactar en `~` dicta la orden con `--ranura`
+- «Último turno (auto)» legible: el texto se corta en final de frase o de palabra con «…», y las rutas de «Tocados» por la izquierda, sin repetir
+- `scripts/compact-audit.py` mide el arranque tras compactar con el primer `usage` real, no con `postTokens` (que omite ~60k fijos): «destruido por evento» pasa del ~91 % aparente al 64 % real
 - Cockpit: un agente que sale del registro tras terminar conserva cómo acabó (hecho, falló, detenido), según el parte que recibe el padre (`agent.report`), en vez de quedar «sin confirmar»
 - Cockpit: un agente que escribe una respuesta larga sin llamar herramientas ya no se marca parado mientras crecen sus tokens
 - Cockpit: el sondeo de agentes fusiona dentro de la escritura y ya no pisa una llamada, un lanzamiento o un parte que llegue mientras lee la lista
