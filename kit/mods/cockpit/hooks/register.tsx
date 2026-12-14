@@ -275,7 +275,10 @@ async function refreshCtx($: $, withBreakdown: boolean) {
   // an env no larger than the buffer does not count. Without a breakdown too: the raw window (1M) never crossed the threshold.
   const kept = !b && isEngineLimit && prev ? prev.limit : null
   isEngineLimit = !!b || kept !== null
-  const win = kept === null ? (await $.process.run(['printenv', 'CLAUDE_CODE_AUTO_COMPACT_WINDOW']).catch(() => null))?.stdout.trim() ?? '' : ''
+  // printenv that does not even start is not «unset»: the limit falls back to the model's window, and the trace says so.
+  const win = kept === null
+    ? await $.process.run(['printenv', 'CLAUDE_CODE_AUTO_COMPACT_WINDOW']).then(r => r.stdout.trim(), err => { trace($, 'error', `no pude leer CLAUDE_CODE_AUTO_COMPACT_WINDOW (${whyOf(err)}): el % se mide contra la ventana del modelo`); return '' })
+    : ''
   const raw = b?.rawMaxTokens ?? u.context.window
   const buffer = b?.categories.filter(c => c.kind === 'buffer').reduce((s, c) => s + c.tokens, 0) || 33_000
   const cap = /^\d+$/.test(win) && Number(win) > buffer ? Number(win) : Infinity
@@ -585,26 +588,35 @@ const HANDOFF_PING = 'Responde solo «listo»: el panel guarda el handoff al ter
 
 // Why the automatic handoff did not fire, and what kept a save or a /clear from happening: one TSV line,
 // `ISO<TAB>session<TAB>omite|error|salta<TAB>reason<TAB>ctx %`, in ~/.claude/session-logs/handoff-cockpit.log (CLAUDE_HOME
-// respected). The same reason is not repeated in a row within a session; rotated like the CLI's autosave.log (over 2000
-// lines, the last 1000). One write at a time (fs.write replaces the file), and it never throws: a log must not break a handoff.
+// respected). The same reason is not repeated in a row within a session. Appended (`>>`: two sessions share the file) and
+// rotated like the CLI's autosave.log (over 2000 lines, the last 1000), checked at the first line of the process and every
+// 100 after it. It never throws: a log must not break a handoff; a line it could not write is said in the debug log.
+// shortcut: the rotation rewrites the file, so a line another session appends in that instant is lost; lock it if it shows.
 const TRACE_LINES = 2000
+const TRACE_APPEND = 'mkdir -p -- "$(dirname -- "$2")" && printf \'%s\\n\' "$1" >>"$2"'
 let lastTrace = ''
+let traced = 0
 let tracing: Promise<void> = Promise.resolve()
 function trace($: $, event: 'omite' | 'error' | 'salta', why: string) {
   tracing = tracing.then(async () => {
     const sid = await $.session.id().catch(() => '')
     const reason = redact(why).replace(/\s+/g, ' ').trim().slice(0, 300)
-    if (lastTrace === `${sid}\t${event}\t${reason}`) return
-    lastTrace = `${sid}\t${event}\t${reason}`
+    const key = `${sid}\t${event}\t${reason}`
+    if (lastTrace === key) return
     const { bin } = await resolveRoot($)
+    // No HOME and no CLAUDE_HOME: resolveRoot's «/.claude» is nobody's folder.
+    if (bin.startsWith('/.claude/')) throw new Error('sin HOME ni CLAUDE_HOME')
     const path = `${bin.slice(0, -'/bin/handoff'.length)}/session-logs/handoff-cockpit.log`
-    if (!isSafeAbs(path)) return
+    if (!isSafeAbs(path)) throw new Error(`ruta no segura: ${path}`)
     const c = await read($, ctx)
     const line = [new Date(await $.clock.now()).toISOString(), sid || '-', event, reason, c ? pctOf(c) : '-'].join('\t')
-    await $.process.run(['mkdir', '-p', '--', path.slice(0, path.lastIndexOf('/'))]).catch(() => undefined)
-    const all = [...((await $.fs.exists(path)) ? (await $.fs.read(path)).split('\n').filter(Boolean) : []), line]
-    await $.fs.write(path, (all.length > TRACE_LINES ? all.slice(-TRACE_LINES / 2) : all).join('\n') + '\n')
-  }).catch(() => undefined)
+    const out = await $.process.run(['sh', '-c', TRACE_APPEND, 'sh', line, path], { timeoutMs: ESTADO_TIMEOUT_MS })
+    if (out.exitCode !== 0) throw new Error(out.stderr.trim() || `sh salió con ${out.exitCode}`)
+    lastTrace = key
+    if (traced++ % 100) return
+    const all = (await $.fs.read(path)).split('\n').filter(Boolean)
+    if (all.length > TRACE_LINES) await $.fs.write(path, all.slice(-TRACE_LINES / 2).join('\n') + '\n')
+  }).catch(err => { void $.ui.log(`cockpit: traza no escrita (${event}: ${why}): ${whyOf(err)}`, { to: 'debug' }) }).catch(() => undefined)
 }
 const whyOf = (err: unknown) => (err instanceof Error ? err.message : String(err))
 
@@ -684,6 +696,7 @@ async function clearAfter($: $, path?: string, fill = path ? CONTINUE : undefine
         // «Limpio» is said only if the session id changed: a /clear that did not happen must not be reported as done.
         const after = await $.session.id()
         const isNewSession = !!after && after !== before
+        if (!isNewSession) trace($, 'error', '/clear pedido, pero la sesión no cambió: el contexto puede seguir lleno')
         if (line) await update($, receiptLine, () => line)
         if (!path) {
           lastOrder = ''
@@ -821,6 +834,8 @@ async function resendAfterClear($: $, held: Resend) {
       return await giveBack('empezó un turno antes del /clear')
     }
     const before = await $.session.id().catch(() => '')
+    // Unknown session: a /clear could not be told from one that did not happen (as in clearAfter).
+    if (!before) return await giveBack('sesión desconocida; no limpio')
     let after = before
     try {
       await $.command.run({ command: 'clear' })
@@ -829,7 +844,8 @@ async function resendAfterClear($: $, held: Resend) {
       $.ui.log(`cockpit: /clear diferido falló: ${err instanceof Error ? err.message : String(err)}`, { to: 'debug' })
       trace($, 'error', `/clear diferido falló: ${whyOf(err)}`)
     }
-    const isNewSession = !!before && !!after && after !== before
+    const isNewSession = !!after && after !== before
+    if (!isNewSession) trace($, 'error', '/clear diferido: la sesión no cambió; el mensaje sigue en la misma')
     // Hidden rows before the prompt, as the hook attaches them to the person's own. Still the same conversation: the
     // answer is in it already.
     const isAnswered = isNewSession && !!held.answer
@@ -857,6 +873,7 @@ async function resendAfterClear($: $, held: Resend) {
       : { phase: 'done', msg: `Contexto limpio: tu mensaje siguió en la sesión nueva${hasAnswer ? ' con la respuesta anterior' : ''} (/anterior la muestra)` })
   } catch (err) {
     const why = err instanceof Error ? err.message : String(err)
+    if (isSent) trace($, 'error', `tras el reenvío del /clear diferido: ${why}`)
     if (isSent) $.ui.log(`cockpit: tras el reenvío: ${why}`, { to: 'debug' })
     else await giveBack(why)
   } finally {
@@ -898,7 +915,7 @@ async function notePersonsPrompt($: $, text: string, atRest: boolean) {
 // Without HOME there is no way to tell: no project. `start` goes to the CLI as CLAUDE_PROJECT_DIR (see viaStart).
 async function resolveRoot($: $) {
   const start = (await $.session.root()).replace(/[\\/]+$/, '')
-  const top = await $.process.run(['git', '-C', start, 'rev-parse', '--show-toplevel']).catch(() => null)
+  const top = await $.process.run(['git', '-C', start, 'rev-parse', '--show-toplevel'], { timeoutMs: ESTADO_TIMEOUT_MS }).catch(() => null)
   const found = top?.exitCode === 0 ? top.stdout.trim() : ''
   const home = (await $.process.run(['printenv', 'HOME']).catch(() => null))?.stdout.trim().replace(/[\\/]+$/, '') ?? ''
   const isProject = !!found && !!home && found !== home && found !== `${home}/.claude` && !found.startsWith(`${home}/.claude/`)
@@ -1309,14 +1326,19 @@ async function maybeAutoHandoff($: $) {
   try {
     if (!live) $.ui.toast(`Contexto al ${pct}%: handoff automático (guarda ahora; la sesión nueva empieza con tu próximo mensaje)`)
     $.clock.after(300, async () => {
+      // Nothing was saved on these ways out: the crossing is not spent, and the next turn end decides again.
+      const drop = (why: string) => { isAutoCrossed = false; return skip(why) }
       try {
-        if (epoch !== sessionEpoch) return skip('la sesión cambió')
-        if ((await read($, turn)).isRunning) return skip('turno en marcha')
-        if (epoch !== sessionEpoch) return skip('la sesión cambió')
+        if (epoch !== sessionEpoch) return await drop('la sesión cambió')
+        if ((await read($, turn)).isRunning) return await drop('turno en marcha')
+        if (epoch !== sessionEpoch) return await drop('la sesión cambió')
         trace($, 'salta', `handoff automático sobre el umbral del ${limit} %`)
         await runHandoff($, 'auto')
         // A failed save may try once more at the next turn end (errorResets); a saved one waits for the next crossing.
         if ((await read($, handoff)).phase === 'error') isAutoCrossed = false
+      } catch (err) {
+        isAutoCrossed = false
+        trace($, 'error', `handoff automático sin decidir: ${whyOf(err)}`)
       } finally {
         await update($, isAutoQueued, () => false)
       }
@@ -1691,6 +1713,7 @@ export const register: Register = on => {
     if (e.agentId === undefined) {
       // A turn before the person's next prompt (a notification, a peer, a prompt that was let through): the saved state
       // misses it, so the armed /clear goes and its end saves again.
+      if (deferredClear) trace($, 'omite', '/clear diferido descartado: empezó un turno antes de tu próximo mensaje; su final guarda de nuevo')
       await disarm($, true)
       const startedAt = await $.clock.now()
       await update($, turn, t => ({ ...t, isRunning: true, startedAt, activity: 'pensando…' }))
