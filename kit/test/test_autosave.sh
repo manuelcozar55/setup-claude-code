@@ -179,7 +179,7 @@ jq -cn --arg l "$LARGO" --arg r "$R" '{type:"user",message:{content:("persona " 
    {type:"tool_use",name:"Edit",input:{file_path:($r + "/dir/" + $l + ".sh")}},{type:"tool_use",name:"Bash",input:{command:("echo " + $l)}}]}}' >"$HOME/largo.jsonl"
 TP=$HOME/largo.jsonl auto Stop >/dev/null 2>&1
 ok "13c textos largos: la sección pesa <= 600 B y sigue con su cabecera y primera línea" "$([ "$(seccion "$NUC" | wc -c)" -le 600 ] && echo si),$(seccion "$NUC" | sed -n 1p | grep -c '^## Último')" "si,1"
-ok "13c y el recorte respeta cada línea (la persona, cortada a 120 caracteres, se conserva)" "$(seccion "$NUC" | grep -c "^- Persona: «persona é\{112\}»$")" 1
+ok "13c y el recorte respeta cada línea (la persona, cortada a 120 caracteres con «…», se conserva)" "$(seccion "$NUC" | grep -c "^- Persona: «persona é\{111\}…»$")" 1
 SUMM=$(head -c 10000 /dev/zero | tr '\0' 'r') auto PostCompact >/dev/null 2>&1
 ok "13c compact_summary de 10 KB: el fichero guardado pesa <= 4096 B" "$(wc -c <"$E/checkpoints/compact-summary-$(printf '%s' sid-1 | sha256sum | cut -d' ' -f1).md" | tr -d ' ')" 4096
 # 14. KPI de pre-compact: edad_auto al final
@@ -216,6 +216,24 @@ S17=$(seccion "$R17/.claude/estado/nucleo.md")
 ok "17 la sección se escribe (rc 0, con persona y asistente)" "$RC,$(grep -c '^- Persona: \|^- Asistente: ' <<<"$S17")" "0,2"
 ok "17 ninguna clave, token, contraseña, JWT ni credencial de URL sobrevive" "$(grep -c "$K1\|$K2\|$K3\|hunter2x\|ey""JhbGci\|clave99\|abcdef123456" <<<"$S17")" 0
 ok "17 queda la marca [REDACTADO]" "$(grep -c 'REDACTADO' <<<"$S17")" 2
+
+# 18. Legible: un texto largo se corta en un final de frase (si queda al menos la mitad) o de palabra, con «…»; los tocados
+# por la izquierda, conservando el nombre del fichero, y dos rutas que cortadas quedan iguales salen una vez.
+R18=$T/repo18; mkdir -p "$R18/.claude/estado"; git -C "$R18" init -q; printf '# Estado\n\n## Objetivo\nx\n' >"$R18/.claude/estado/nucleo.md"
+D18=$(printf 'd%.0s' $(seq 1 70))
+F18="Primera frase de prueba, que ocupa sitio de sobra para pasar de la mitad del tope de la línea."
+P18="revisa el módulo de autenticación y arregla el fallo de la caché que aparece al recargar la página principal del panel de control"
+TR18=$HOME/t18.jsonl
+jq -cn --arg p "$P18" '{type:"user",message:{content:$p}}' >"$TR18"
+jq -cn --arg r "$R18" --arg d "$D18" '{type:"assistant",message:{content:([("uno", "dos", "tres") | {type:"tool_use",name:"Edit",input:{file_path:($r + "/" + $d + "/" + . + ".md")}}]
+  + [("a", "b") | {type:"tool_use",name:"Edit",input:{file_path:($r + "/" + . + "/" + $d + "/f.sh")}}])}}' >>"$TR18"
+jq -cn --arg t "$TR18" --arg c "$R18" --arg m "$F18 Y la segunda frase ya no cabe porque es larga y sigue sin parar hasta el final del todo." \
+  '{hook_event_name:"Stop",session_id:"sid-18",transcript_path:$t,cwd:$c,last_assistant_message:$m}' | bash "$BIN" --auto --json >/dev/null 2>&1
+S18=$(seccion "$R18/.claude/estado/nucleo.md")
+ok "18 asistente: cortado en el final de la primera frase, con « …»" "$(sed -n 's/^- Asistente: «\(.*\)»$/\1/p' <<<"$S18")" "$F18 …"
+A18=$(sed -n 's/^- Persona: «\(.*\)»$/\1/p' <<<"$S18")
+ok "18 persona sin frase completa: ≤ 120 caracteres, «…» al final y cortada tras una palabra entera" "$([ "${#A18}" -le 120 ] && echo cabe),${A18: -1},$([[ $P18 == "${A18%…} "* ]] && echo palabra)" "cabe,…,palabra"
+ok "18 tocados: por la izquierda, con su nombre y sin repetir" "$(sed -n 's/^- Tocados: //p' <<<"$S18")" "…/f.sh, …/tres.md, …/dos.md, …/uno.md"
 
 [ "$FAIL" -eq 0 ] && echo "PASS" || echo "FAIL"
 exit "$FAIL"

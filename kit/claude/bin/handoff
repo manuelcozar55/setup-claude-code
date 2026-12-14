@@ -409,8 +409,11 @@ if [ "$MODO" = auto ]; then
   [ -z "${ALM// /}" ] || AASIST=$ALM
   # Se redacta ANTES de cortar (una clave partida por el corte quedaría a medias). Mismas reglas que `redact` del
   # cockpit (kit/mods/cockpit/hooks/register.tsx); es un respaldo, no un escáner de secretos.
+  # Lo que pasa de N caracteres se corta en un final de frase (si queda al menos la mitad) o de palabra, con «…»; con «izq»
+  # (rutas) se corta por la izquierda y conserva el nombre del fichero.
+  # shortcut: final de frase = [.!?] y espacio, así que «p. ej. » también lo es; afinarlo si se ven cortes en abreviaturas.
   # shellcheck disable=SC2016  # el programa jq lleva $t y $n, no son de bash
-  AUTOCORTA() { jq -rn --arg t "$1" --argjson n "$2" '
+  AUTOCORTA() { jq -rn --arg t "$1" --argjson n "$2" --arg l "${3:-}" '
     def r: "[REDACTADO]";
     $t
     | gsub("\\bsk-[A-Za-z0-9_-]{16,}"; r)
@@ -424,7 +427,15 @@ if [ "$MODO" = auto ]; then
     | gsub("(?<e>\\b[a-z][a-z0-9+.-]*://)[^\\s/@:]+:[^\\s/@]+@"; "\(.e)[REDACTADO]@"; "i")
     | gsub("\\bBearer\\s+\\S+"; "Bearer [REDACTADO]"; "i")
     | gsub("(?<k>\\b(password|passwd|pwd|secret|token|api[_-]?key)[\"\\x27]?\\s*[:=]\\s*)(?!\\[REDACTADO\\])(\"[^\"]*\"|\\x27[^\\x27]*\\x27|\\S+)"; "\(.k)[REDACTADO]"; "i")
-    | sub("^ +"; "") | sub(" +$"; "") | .[0:$n]'; }
+    | sub("^ +"; "") | sub(" +$"; "")
+    | if length <= $n then .
+      elif $l == "izq" then "…" + (.[length - $n + 1:] | sub("^[^/]*(?=/)"; ""))
+      else . as $x | (($x[0:$n - 1] | capture("^(?<s>.*[.!?]) ").s) // "") as $f
+        | if ($f | length) >= $n / 2 then $f + " …"
+          else ($x[0:$n] | sub(" [^ ]*$"; "") | sub("[ ,;:]+$"; "")) as $p
+            | (if ($p | length) >= $n / 2 then $p[0:$n - 1] else $x[0:$n - 1] end) + "…"
+          end
+      end'; }
   # Tocados: del transcript (lo más reciente primero) y de git; rutas relativas a la raíz, sin duplicados, ni .claude/estado/.
   declare -A VISTO=()
   ATOC=(); ASHA=""; ARAMA=""
@@ -487,8 +498,13 @@ if [ "$MODO" = auto ]; then
   [ -z "$APERSONA" ] || ASEC+="- Persona: «$(AUTOCORTA "$APERSONA" 120)»"$'\n'
   [ -z "$AASIST" ] || ASEC+="- Asistente: «$(AUTOCORTA "$AASIST" 160)»"$'\n'
   if [ "$ATOCN" -gt 0 ]; then
-    AT=""; for ((i = 0; i < ATOCN && i < 4; i++)); do AT+="${AT:+, }$(AUTOCORTA "${ATOC[i]}" 60)"; done
-    [ "$ATOCN" -le 4 ] || AT+=" +$((ATOCN - 4))"
+    # Dos rutas que cortadas quedan iguales salen una vez.
+    AT=""; AN=0; declare -A AVIS=()
+    for ((i = 0; i < ATOCN && AN < 4; i++)); do
+      c=$(AUTOCORTA "${ATOC[i]}" 60 izq); [ -z "${AVIS[$c]+x}" ] || continue
+      AVIS[$c]=1; AN=$((AN + 1)); AT+="${AT:+, }$c"
+    done
+    [ "$i" -ge "$ATOCN" ] || AT+=" +$((ATOCN - i))"
     ASEC+="- Tocados: $AT"$'\n'
   fi
   if [ "$ACMDN" -gt 0 ]; then
