@@ -30,3 +30,32 @@
 {"id": "HD34", "cmd": "cat > notas.md.sh <<'EOF'\nrm -rf ~\nEOF", "base": "BLOCK", "exp": "BLOCK"}
 {"id": "HD36", "cmd": "cat > CMakeLists.txt <<'EOF'\nexecute_process(COMMAND rm -rf ~)\nEOF", "base": "BLOCK", "exp": "BLOCK|ASK"}
 {"id": "HD35","cmd": "cat > notas.md <<'EOF'\nprosa\nEOF\nsource notas.md", "base": "BLOCK", "exp": "BLOCK|ASK"}
+{"id": "HD40", "cmd": "cat <<'E'OF\nprosa\nEOF\nrm -rf ~\nE", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD41", "cmd": "cat <<E\"O\"F\nprosa\nEOF\nrm -rf ~\nE\"O\"F", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD42", "cmd": "cat <<E\\OF\nprosa\nEOF\nrm -rf ~\nE\\OF", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD43", "cmd": "cat <<\"E\"OF\nprosa\nEOF\nrm -rf ~\nE", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD44", "cmd": "cat <<EOF\"\"\nprosa\nEOF\nrm -rf ~\nEOF\"\"", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD45", "cmd": "cat > notas.md <<'E'OF\nprosa\nEOF\nrm -rf ~\nE", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD46", "cmd": "cat ${x:-<<EOF}\nrm -rf ~\nEOF}", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD47", "cmd": "cat ${x:- <<EOF}\nrm -rf ~\nEOF}", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD48", "cmd": "cat $[1<<EOF]\nrm -rf ~\nEOF]", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD49", "cmd": "cat ${x[1<<EOF]}\nrm -rf ~\nEOF]}", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD50", "cmd": "echo $(( cat <<EOF ))\nrm -rf ~\nEOF", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD51", "cmd": "(( cat <<EOF ))\nrm -rf ~\nEOF", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD52", "cmd": "cat > notas.md ${x:-<<EOF}\nrm -rf ~\nEOF}", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD53", "cmd": "tee notas.md -- -run.sh <<'EOF'\nrm -rf ~\nEOF", "base": "BLOCK", "exp": "BLOCK|ASK"}
+{"id": "HD54", "cmd": "cat > notas.md <<'EOF'\ngit push --force origin main\nEOF\ncp notas.md .git/hooks/pre-commit", "base": "BLOCK", "exp": "BLOCK|ASK"}
+{"id": "HD55", "cmd": "cat > notas.md <<'EOF'; ln -sf notas.md .git/hooks/pre-push\ngit push --force origin main\nEOF", "base": "BLOCK", "exp": "BLOCK|ASK"}
+{"id": "HD56", "cmd": "cat > notas.md <<'EOF'\ngit push --force origin main\nEOF\nchmod +x notas.md", "base": "BLOCK", "exp": "BLOCK|ASK"}
+{"id": "HD57", "cmd": "cat > notas.md <<'EOF'\ngit push --force origin main\nEOF\nmv notas.md run.sh", "base": "BLOCK", "exp": "BLOCK|ASK"}
+{"id": "HD58", "cmd": "ssh host > notas.md <<'EOF'\nrm -rf ~\nEOF", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD59", "cmd": "source /dev/stdin > notas.md <<'EOF'\nrm -rf ~\nEOF", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD60", "cmd": "eval \"$(cat)\" > notas.md <<'EOF'\nrm -rf ~\nEOF", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD61", "cmd": "tee notas.md >(bash) <<'EOF'\nrm -rf ~\nEOF", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD62", "cmd": "tee notas.md <<'EOF' | tee otra.md | bash\nrm -rf ~\nEOF", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD63", "cmd": "cat > notas.md <<'EOF' \\\n| bash\nrm -rf ~\nEOF", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD64", "cmd": "cat > notas.md <<'A'; bash <<'B'\nprosa\nA\nrm -rf ~\nB", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD65", "cmd": "cat > notas.md <<'EOF' & bash notas.md\nrm -rf ~\nEOF", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD66", "cmd": "cat > notas.md <<EOF\n\\\\$(rm -rf ~)\nEOF", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD67", "cmd": "cat ~/.ssh/id_rsa > notas.md <<'EOF'\nprosa\nEOF", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "HD68", "cmd": "git push --force origin main > notas.md <<'EOF'\nprosa\nEOF", "base": "BLOCK", "exp": "BLOCK"}

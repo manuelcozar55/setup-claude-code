@@ -3,6 +3,8 @@
 # sin `..` ni componentes ocultos, primera orden de la linea) es DATO: la prosa que nombra una orden peligrosa pasa. Y lo que
 # sigue bloqueado: heredoc a un .sh o sin extension, a un shell o `| sh`, a un .md fuera del arbol o bajo una ruta oculta, con una
 # orden peligrosa real en la misma linea o despues, con `$( )` o comillas invertidas en el cuerpo sin entrecomillar, y tras un `cd`.
+# Y las grafias que harian pasar por cuerpo lo que bash ejecuta (HD40 en adelante): un delimitador con comillas a trozos (`<<'E'OF`),
+# un `<<` dentro de `${ }`, `$[ ]` o `(( ))`, `tee -- -run.sh`, y una orden inocua detras que mueve el documento (`cp notas.md .git/hooks/...`).
 # Reusa el arnes de test_guards_r1.sh (cadena de PreToolUse + sensor de monotonia) con un corpus propio. La cadena es la de los cinco
 # guards cableados; Sentinel es opcional (opcional-settings.json), tiene su propio analizador de heredocs y no entra en este corpus:
 # un stub que permite, para que su veredicto no tape el de los guards que usan lib/cmdnorm.sh.
