@@ -55,8 +55,8 @@ while IFS= read -r -d '' f; do
   [ "$base" = "$SELF" ] && continue
   [ "$base" = "test_scan_secrets.sh" ] && continue
   for p in "${PATTERNS[@]}"; do
-    if grep -InE "$p" "$f" >/dev/null 2>&1; then
-      report "patrón /$p/ en $f"; grep -InE "$p" "$f" | head -2 || true
+    if grep -InE -e "$p" "$f" >/dev/null 2>&1; then
+      report "patrón /$p/ en $f"; grep -InE -e "$p" "$f" | head -2 || true
     fi
   done
   # Emails que no sean de ejemplo/noreply = PII.
