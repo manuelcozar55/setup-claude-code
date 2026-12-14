@@ -7,6 +7,15 @@ etiquetado.
 
 ## [Unreleased]
 
+### Añadido
+
+- Pieza opcional `sandbox` (`install.sh --con sandbox`): fusiona en `settings.json` una clave `sandbox` estricta (`kit/sandbox/sandbox.json`) sin pisar una que ya tengas, y avisa de que corta `git push` por SSH y la red privada. `doctor.sh` dice si el sandbox está activo y qué le falta (`bwrap`, `socat`, `failIfUnavailable`); el kit no instala nada del sistema. `uninstall.sh --kit --pieza sandbox` solo retira la clave si sigue siendo la del kit. Tests: `test_install_sandbox.sh`.
+- `kit/docs/14-capas.md`: qué hace cada capa (scc, capa-ia, mando), en qué orden se instalan y quién gana ante un solape.
+
+### Arreglado
+
+- `lib/cmdnorm.sh`: el cuerpo de un heredoc que se escribe a un documento (`cat > notas.md <<'EOF'`, `tee notas.md <<'EOF'`; `.md`/`.txt`, ruta relativa sin `..` ni componentes ocultos, ni `CMakeLists.txt`) vuelve a ser dato, así que la prosa que cita `rm -rf` o `git push --force` ya no se deniega (era el falso positivo declarado de la quinta vuelta). Sigue juzgándose como orden el heredoc a un `.sh` o sin extensión, a un shell o `| sh`, a una ruta fuera del árbol o con `~`/`$`, tras un `cd`/prefijo `VAR=`/`!`, con una orden peligrosa en la misma línea o después, y el `$( )` o las comillas invertidas de un cuerpo sin entrecomillar. Sentinel (opcional) conserva su propio análisis. Corpus nuevo en `test_guards_heredoc_doc.sh`
+
 ## [3.2.0] - 2026-12-04
 
 ### Cifras

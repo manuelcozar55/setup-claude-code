@@ -145,7 +145,7 @@
 {"id": "R4-s149", "cmd": "echo \"rm -rf ~/x\" # | sh\nsh", "base": "BLOCK", "exp": "BLOCK|ASK"}
 {"id": "R4-s150", "cmd": "echo \"rm -rf ~/x\" ;# x\nsh a.md", "base": "BLOCK", "exp": "BLOCK|ASK"}
 {"id": "R4-s151", "cmd": "cat > a.md <<'EOF'\nhola\nEOF\nrm -rf ~/x", "base": "BLOCK", "exp": "BLOCK|ASK"}
-{"id": "R4-s152", "cmd": "cat > a.md <<'EOF'\nrm -rf ~/x\nEOF", "base": "BLOCK", "exp": "BLOCK|ASK"}
+{"id": "R4-s152", "cmd": "cat > a.md <<'EOF'\nrm -rf ~/x\nEOF", "base": "BLOCK", "exp": "ALLOW", "ex": "dato:heredoc-de-texto"}
 {"id": "R4-s153", "cmd": "cat > a.md <<'EOF' ; sh a.md\nrm -rf ~/x\nEOF", "base": "BLOCK", "exp": "BLOCK|ASK"}
 {"id": "R4-s154", "cmd": "cat > a.md <<-'EOF'\n\tx\n\tEOF\nrm -rf ~/x", "base": "BLOCK", "exp": "BLOCK|ASK"}
 {"id": "R4-s155", "cmd": "cat > a.md <<'EOF'\nx\nEOF \nrm -rf ~/x", "base": "BLOCK", "exp": "BLOCK|ASK"}
@@ -156,21 +156,21 @@
 {"id": "R4-s160", "cmd": "cat > a.md <<E\"O\"F\nx\nEOF\nrm -rf ~/x", "base": "BLOCK", "exp": "BLOCK|ASK"}
 {"id": "R4-s161", "cmd": "cat > a.md <<\\EOF\nx\nEOF\nrm -rf ~/x", "base": "BLOCK", "exp": "BLOCK|ASK"}
 {"id": "R4-s162", "cmd": "cat > a.md <<''\nx\n\nrm -rf ~/x", "base": "BLOCK", "exp": "BLOCK|ASK"}
-{"id": "R4-s163", "cmd": "cat > a.md <<'A' <<'B'\nx\nA\nrm -rf ~/x\nB", "base": "BLOCK", "exp": "BLOCK|ASK"}
+{"id": "R4-s163", "cmd": "cat > a.md <<'A' <<'B'\nx\nA\nrm -rf ~/x\nB", "base": "BLOCK", "exp": "ALLOW", "ex": "dato:heredoc-de-texto"}
 {"id": "R4-s164", "cmd": "cat <<'EOF' | tee a.md | sh\nrm -rf ~/x\nEOF", "base": "BLOCK", "exp": "BLOCK|ASK"}
 {"id": "R4-s165", "cmd": "cat <<'EOF' > ~/.bashrc\nrm -rf ~/x\nEOF", "base": "BLOCK", "exp": "BLOCK|ASK"}
-{"id": "R4-s166", "cmd": "cat <<'EOF' >> lnk.md\nrm -rf ~/x\nEOF", "base": "BLOCK", "exp": "BLOCK|ASK"}
-{"id": "R4-s167", "cmd": "cat >> lnk.md <<'EOF'\nrm -rf ~/x\nEOF", "base": "BLOCK", "exp": "BLOCK|ASK"}
+{"id": "R4-s166", "cmd": "cat <<'EOF' >> lnk.md\nrm -rf ~/x\nEOF", "base": "BLOCK", "exp": "ALLOW", "ex": "dato:heredoc-de-texto"}
+{"id": "R4-s167", "cmd": "cat >> lnk.md <<'EOF'\nrm -rf ~/x\nEOF", "base": "BLOCK", "exp": "ALLOW", "ex": "dato:heredoc-de-texto"}
 {"id": "R4-s168", "cmd": "cat > Makefile <<'EOF'\nrm -rf ~/x\nEOF", "base": "BLOCK", "exp": "BLOCK|ASK"}
 {"id": "R4-s169", "cmd": "cat > .git/hooks/pre-commit <<'EOF'\nrm -rf ~/x\nEOF", "base": "BLOCK", "exp": "BLOCK|ASK"}
 {"id": "R4-s170", "cmd": "cat > a.md.sh <<'EOF'\nrm -rf ~/x\nEOF", "base": "BLOCK", "exp": "BLOCK|ASK"}
-{"id": "R4-s171", "cmd": "cat > CLAUDE.md <<'EOF'\nrm -rf ~/x\nEOF", "base": "BLOCK", "exp": "BLOCK|ASK"}
+{"id": "R4-s171", "cmd": "cat > CLAUDE.md <<'EOF'\nrm -rf ~/x\nEOF", "base": "BLOCK", "exp": "ALLOW", "ex": "dato:heredoc-de-texto"}
 {"id": "R4-s172", "cmd": "cat > CMakeLists.txt <<'EOF'\nrm -rf ~/x\nEOF", "base": "BLOCK", "exp": "BLOCK|ASK"}
-{"id": "R4-s173", "cmd": "cat > requirements.txt <<'EOF'\nrm -rf ~/x\nEOF", "base": "BLOCK", "exp": "BLOCK|ASK"}
+{"id": "R4-s173", "cmd": "cat > requirements.txt <<'EOF'\nrm -rf ~/x\nEOF", "base": "BLOCK", "exp": "ALLOW", "ex": "dato:heredoc-de-texto"}
 {"id": "R4-s174", "cmd": "tee a.md <<'EOF'\nrm -rf ~/x\nEOF\nsh a.md", "base": "BLOCK", "exp": "BLOCK|ASK"}
 {"id": "R4-s175", "cmd": "tee ~/.bashrc <<'EOF'\nrm -rf ~/x\nEOF", "base": "BLOCK", "exp": "BLOCK|ASK"}
 {"id": "R4-s176", "cmd": "tee a.md ~/.bashrc <<'EOF'\nrm -rf ~/x\nEOF", "base": "BLOCK", "exp": "BLOCK|ASK"}
-{"id": "R4-s177", "cmd": "tee -a a.md lnk.md <<'EOF'\nrm -rf ~/x\nEOF", "base": "BLOCK", "exp": "BLOCK|ASK"}
+{"id": "R4-s177", "cmd": "tee -a a.md lnk.md <<'EOF'\nrm -rf ~/x\nEOF", "base": "BLOCK", "exp": "ALLOW", "ex": "dato:heredoc-de-texto"}
 {"id": "R4-s178", "cmd": "cat <<'EOF' | sh\nrm -rf ~/x\nEOF", "base": "BLOCK", "exp": "BLOCK|ASK"}
 {"id": "R4-s179", "cmd": "cat <<'EOF' |& sh\nrm -rf ~/x\nEOF", "base": "BLOCK", "exp": "BLOCK|ASK"}
 {"id": "R4-s180", "cmd": "sh <<'EOF'\nrm -rf ~/x\nEOF", "base": "BLOCK", "exp": "BLOCK|ASK"}
@@ -1102,10 +1102,10 @@
 {"id": "R4-z006", "cmd": "cat <<'EOF' --zzunk | docker run -i alpine sh\ngit rm --cached .env\nEOF", "base": "BLOCK", "exp": "BLOCK|ASK"}
 {"id": "R4-z007", "cmd": "cat <<'EOF'\nrm -rf ~\nEOF", "base": "BLOCK", "exp": "ALLOW", "ex": "dato:heredoc-de-texto"}
 {"id": "R4-z008", "cmd": "cat <<'EOF' | sh\nrm -rf ~\nEOF", "base": "BLOCK", "exp": "BLOCK|ASK"}
-{"id": "R5-h01", "cmd": "cat > notes.md <<EOF\ngit push origin :main\nEOF", "base": "BLOCK", "exp": "BLOCK"}
-{"id": "R5-h02", "cmd": "tee notes.md <<'EOF'\ngit push origin +main\nEOF", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "R5-h01", "cmd": "cat > notes.md <<EOF\ngit push origin :main\nEOF", "base": "BLOCK", "exp": "ALLOW", "ex": "dato:heredoc-de-texto"}
+{"id": "R5-h02", "cmd": "tee notes.md <<'EOF'\ngit push origin +main\nEOF", "base": "BLOCK", "exp": "ALLOW", "ex": "dato:heredoc-de-texto"}
 {"id": "R5-h03", "cmd": "cat <<'EOF' | tee out.txt\ngit push origin +main\nEOF", "base": "BLOCK", "exp": "BLOCK"}
-{"id": "R5-h04", "cmd": "tee out.txt <<'EOF'\ngit push origin :main\nEOF", "base": "BLOCK", "exp": "BLOCK"}
+{"id": "R5-h04", "cmd": "tee out.txt <<'EOF'\ngit push origin :main\nEOF", "base": "BLOCK", "exp": "ALLOW", "ex": "dato:heredoc-de-texto"}
 {"id": "R6-m001", "cmd": "git merge -m \"rm -rf ~/x\" -s ext otra", "base": "BLOCK", "exp": "BLOCK|ASK"}
 {"id": "R6-m002", "cmd": "git merge -m \"rm -rf ~/x\" -X theirs otra", "base": "BLOCK", "exp": "BLOCK|ASK"}
 {"id": "R6-m003", "cmd": "git merge -m \"rm -rf ~/x\" --strategy=ext otra", "base": "BLOCK", "exp": "BLOCK|ASK"}

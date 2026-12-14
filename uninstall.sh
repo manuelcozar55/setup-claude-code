@@ -458,6 +458,9 @@ kit_uninstall() {
         .enabledPlugins = ((.enabledPlugins // {}) + ($f.enabledPlugins // {}))
         | .hooks = (reduce (($f.hooks // {}) | to_entries[]) as $e (.hooks // {}; .[$e.key] += $e.value)))' \
       "$kitjson" "$HERE/kit/opcional-settings.json" > "$tmpj/kit.json" && kitjson="$tmpj/kit.json"
+    # sandbox (pieza opcional): como el resto de claves, solo se retira si sigue igual y no estaba antes de instalar.
+    [ -f "$HERE/kit/sandbox/sandbox.json" ] && jq -s '.[0] + .[1]' "$tmpj/kit.json" "$HERE/kit/sandbox/sandbox.json" > "$tmpj/kit2.json" \
+      && mv "$tmpj/kit2.json" "$tmpj/kit.json"
   fi
   [ -f "$kitjson" ] || kitjson=""
   names="$(
@@ -584,6 +587,11 @@ pieza_uninstall() {
     [ -L "$real" ] && real="$(readlink -f "$real")"
     jq --argjson names "$names" --slurpfile k "$tmpj/kit.json" --slurpfile pr <(echo null) \
       '$k[0] as $kit | $pr[0] as $pre | '"$UNMERGE_JQ" "$real" > "$tmpj/settings.json" || die "la des-fusion de settings.json fallo"
+    # La clave sandbox solo se retira si sigue siendo la del kit: una tuya, distinta, se queda.
+    case "$lista" in *" sandbox "*)
+      jq --slurpfile s "$HERE/kit/sandbox/sandbox.json" 'if .sandbox == $s[0].sandbox then del(.sandbox) else . end' "$tmpj/settings.json" > "$tmpj/s2.json" \
+        && cp "$tmpj/s2.json" "$tmpj/settings.json" ;;
+    esac
   else
     real=""
   fi

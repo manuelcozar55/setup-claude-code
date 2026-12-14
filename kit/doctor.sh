@@ -362,6 +362,25 @@ if [ -n "$sl_cmd" ]; then
   fi
 fi
 
+# 2f. sandbox (opcional, `install.sh --con sandbox`): se informa de si esta activo y de lo que le falta, sin instalar nada.
+# Sin la clave y sin la pieza no se dice nada (ya consta como "opcional, no instalada"). Dependencias de sistema:
+# bubblewrap (bwrap) y socat; con failIfUnavailable: true, sin ellas Claude Code no arranca; sin esa clave, ejecuta sin sandbox.
+sb_activo=0; jq -e '.sandbox.enabled == true' "$CLAUDE_HOME/settings.json" >/dev/null 2>&1 && sb_activo=1
+if [ "$sb_activo" -eq 1 ]; then
+  sb_falta=""
+  for sb_dep in bwrap socat; do
+    command -v "$sb_dep" >/dev/null 2>&1 || sb_falta="$sb_falta $sb_dep"
+  done
+  [ -z "$sb_falta" ] || warn "sandbox activo pero faltan dependencias de sistema:$sb_falta (en Debian/Ubuntu: sudo apt-get install bubblewrap socat; el kit no las instala)"
+  jq -e '.sandbox.failIfUnavailable == true' "$CLAUDE_HOME/settings.json" >/dev/null 2>&1 \
+    || warn "sandbox activo sin failIfUnavailable: true: si el sandbox no puede arrancar, las ordenes de shell corren SIN sandbox, en silencio"
+  jq -e '.sandbox.allowUnsandboxedCommands == false' "$CLAUDE_HOME/settings.json" >/dev/null 2>&1 \
+    || warn "sandbox activo sin allowUnsandboxedCommands: false: una orden puede pedir salirse del sandbox"
+  [ -n "$sb_falta" ] || pass "sandbox activo, con bwrap y socat disponibles; recuerda que corta git push por SSH y la red privada  (fuente: settings.json .sandbox + command -v)"
+elif pieza_instalada "$CLAUDE_HOME" sandbox; then
+  warn "la pieza sandbox esta instalada pero settings.json no tiene sandbox.enabled: true: no hay sandbox (revisa tu clave sandbox o reinstala con --con sandbox)"
+fi
+
 # 3. agentes
 n=$(find "$CLAUDE_HOME/agents" -maxdepth 1 -name '*.md' 2>/dev/null | wc -l | tr -d ' ')
 if [ "$n" -ge 1 ]; then

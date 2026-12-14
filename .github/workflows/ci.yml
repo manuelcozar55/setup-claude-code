@@ -134,6 +134,9 @@ jobs:
       - name: test_guards_r1.sh (corpus de la revision R1 y sensor de monotonia frente a la version anterior)
         run: bash kit/test/test_guards_r1.sh
 
+      - name: test_guards_heredoc_doc.sh (el cuerpo de un heredoc a un documento .md/.txt es dato; el resto sigue bloqueado)
+        run: bash kit/test/test_guards_heredoc_doc.sh
+
       - name: test_guards_monotonia.sh (sensor generativo, ninguna orden que la base bloqueaba pasa sin una prueba de la lista cerrada)
         run: bash kit/test/test_guards_monotonia.sh
 
@@ -214,6 +217,9 @@ jobs:
 
       - name: "test_install_con.sh (piezas opcionales: --con, actualizar sin quitarlas, uninstall --pieza)"
         run: bash kit/test/test_install_con.sh
+
+      - name: "test_install_sandbox.sh (pieza opcional sandbox: clave estricta sin pisar la tuya, plan, uninstall y doctor)"
+        run: bash kit/test/test_install_sandbox.sh
 
       - name: "test_uninstall_kit.sh (uninstall --kit: quita lo del manifiesto y des-fusiona settings.json)"
         run: bash kit/test/test_uninstall_kit.sh

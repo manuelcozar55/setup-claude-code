@@ -57,7 +57,7 @@ Para usarlo, abre `claude` como siempre.
 No se instalan por defecto. Se piden con `bash kit/install.sh --con <pieza>[,<pieza>…]`:
 `sentinel` (un guard más, sobre cualquier herramienta), `cockpit` (lanzador `scc` con `/handoff` y Dock de agentes),
 `esenciales` (plugin de skills), `revisores` (los agentes `silent-failure-hunter` y `pr-test-analyzer`), `skills-extra` (`retro` y
-`verification-before-completion`) y `nudge` (avisos de contexto). Cada una se explica en [`OPERAR.md`](kit/docs/OPERAR.md) (sección «Piezas opcionales»).
+`verification-before-completion`), `nudge` (avisos de contexto) y `sandbox` (clave `sandbox` estricta en `settings.json`; corta `git push` por SSH y la red privada, lee la advertencia de [`OPERAR.md`](kit/docs/OPERAR.md)). Cada una se explica en [`OPERAR.md`](kit/docs/OPERAR.md) (sección «Piezas opcionales»).
 Una actualización no quita lo que ya tenías instalado y te dice cómo quitarlo.
 
 ## Requisitos
@@ -81,8 +81,9 @@ Conserva lo que modificaste y deshace en `settings.json` solo lo que el kit aña
 - [`kit/docs/10-onboarding.md`](kit/docs/10-onboarding.md): primer día, paso a paso.
 - [`kit/docs/OPERAR.md`](kit/docs/OPERAR.md): qué hacer cuando una orden legítima se bloquea, qué hace el kit solo, costes, actualizar.
 - [`kit/docs/MAPA.md`](kit/docs/MAPA.md): qué hace cada hook, agente, skill y variable, y cómo se apaga.
+- [`kit/docs/14-capas.md`](kit/docs/14-capas.md): las capas (scc, capa-ia, mando): qué hace cada una, en qué orden se instalan y quién gana ante un solape.
 - [`SECURITY.md`](SECURITY.md): qué protegen los guards y qué no.
 
 Si recibiste el paquete por transferencia, [`ENTREGA.md`](ENTREGA.md) explica cómo verificar su integridad.
-Para contribuir: [`CONTRIBUTING.md`](CONTRIBUTING.md) (`make test`, `kit/` tiene 68 suites).
+Para contribuir: [`CONTRIBUTING.md`](CONTRIBUTING.md) (`make test`, `kit/` tiene 70 suites).
 El conjunto de evals (23 tareas) llama al modelo y cuesta dinero: no corre solo; `make evals-dryrun` dice cuántas llamadas haría.
