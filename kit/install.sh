@@ -11,7 +11,7 @@ usage() {
     '  --apply: aplica la instalacion.' \
     '  --plan: prepara el plan sin modificar CLAUDE_HOME.' \
     '  --enable-secrets-layer2: activa la capa 2 en el repo actual.' \
-    '  --con: instala ademas piezas opcionales: esenciales (plugin de skills), revisores (agentes silent-failure-hunter y pr-test-analyzer), skills-extra (skills verification-before-completion y retro), cockpit (mod de Claude Code y lanzador con plugins).' \
+    '  --con: instala ademas piezas opcionales: esenciales (plugin de skills), revisores (agentes silent-failure-hunter y pr-test-analyzer), skills-extra (skills verification-before-completion y retro), cockpit (mod de Claude Code y lanzador con plugins), sandbox (clave sandbox estricta en settings.json; corta git push por SSH y la red privada).' \
     '         Lo opcional que ya estaba instalado se conserva y se sigue actualizando.' \
     '  --sin-cockpit: sin efecto (el cockpit ya no se instala por defecto); se acepta por compatibilidad.' \
     '  --sin-python: sigue sin python3 aun sabiendo que Sentinel, write-guard, stale-read-guard y efectividad quedan apagados.' \
@@ -409,6 +409,39 @@ aplicar_opcional_settings() {  # settings.json
   done
 }
 
+# Pieza sandbox: la clave `sandbox` de kit/sandbox/sandbox.json se anade solo si settings.json no tiene ya una.
+# Una tuya, igual o distinta, no se toca (el sandbox es una frontera: cambiarla en silencio no es una opcion);
+# avisos_sandbox dice cual de los casos es.
+aplicar_sandbox_settings() {  # settings.json
+  local dst="$1" tmp real name
+  seleccionada sandbox || return 0
+  [ -f "$dst" ] && jq empty "$dst" 2>/dev/null || return 0
+  jq -e '.sandbox != null' "$dst" >/dev/null 2>&1 && return 0
+  name="${dst#"${KIT_BASE:-$CLAUDE_HOME}"/}"; real="$dst"
+  [ -L "$dst" ] && real="$(readlink -f "$dst")"
+  tmp="$(mktemp "$real.XXXXXX")"
+  if jq --slurpfile k "$KIT/sandbox/sandbox.json" '. + $k[0]' "$real" > "$tmp" && jq empty "$tmp" 2>/dev/null; then
+    if [ -n "${BK:-}" ] && [ ! -e "$BK/$name" ]; then mkdir -p "$(dirname "$BK/$name")"; cp -p "$real" "$BK/$name"; fi
+    chmod --reference="$real" "$tmp"
+    mv "$tmp" "$real"
+  else
+    rm -f "$tmp"
+    echo "   AVISO: no se pudo anadir la clave sandbox a settings.json" >&2
+  fi
+}
+avisos_sandbox() {  # settings.json (el que queda: al aplicar, el fusionado; en el plan, el del arbol generado)
+  local f="$1"
+  seleccionada sandbox || return 0
+  if [ ! -f "$f" ] || ! jq empty "$f" 2>/dev/null; then return 0; fi
+  if jq -e --slurpfile k "$KIT/sandbox/sandbox.json" '.sandbox == $k[0].sandbox' "$f" >/dev/null; then
+    echo "==> sandbox: clave estricta del kit en $f. AVISO: el sandbox corta git push por SSH y la red privada (VPN, hosts internos);"
+    echo "    solo salen github.com, pypi.org y registry.npmjs.org. Hace falta bubblewrap y socat (el kit no los instala): doctor.sh dice lo que falta."
+  else
+    echo "==> AVISO: $f ya tenia una clave sandbox distinta de la del kit: se conserva la tuya, no se pisa."
+    echo "    La del kit esta en $KIT/sandbox/sandbox.json para que la compares. doctor.sh dice lo que le falta a la que tienes."
+  fi
+}
+
 # Tres claves tuyas dejan al kit sin efecto, y la fusion las respeta porque son tuyas: se avisa.
 # disableAllHooks apaga todos los hooks, guards incluidos; defaultMode bypassPermissions pide el
 # modo sin permisos, que el "disable" del kit deja inerte; env.CC_ALLOW_DESTRUCTIVE=1 apaga destructive-guard.sh. Se mira el fichero que queda: al
@@ -508,6 +541,7 @@ install_kit_files() {  # base-dir: $CLAUDE_HOME al aplicar, o el arbol de plan
   install_claude_md "$KIT/claude/AGENTS.md"       "$base/AGENTS.md"
   install_settings  "$KIT/claude/settings.json"   "$base/settings.json"
   aplicar_opcional_settings "$base/settings.json"
+  aplicar_sandbox_settings "$base/settings.json"
   install_file "$KIT/claude/sentinel-allowlist.json" "$base/sentinel-allowlist.json"
   install_file "$KIT/claude/.gitleaks.toml"       "$base/.gitleaks.toml"
   install_file "$KIT/claude/statusline-command.sh" "$base/statusline-command.sh"
@@ -528,7 +562,7 @@ install_kit_files() {  # base-dir: $CLAUDE_HOME al aplicar, o el arbol de plan
   install_file "$KIT/claude/hooks/git/pre-commit" "$base/hooks/git/pre-commit"
   # El cockpit y los plugins del kit, copiados para que `scc` no dependa de donde este el clon. Sin tests ni
   # node_modules: pesan y no se ejecutan. Entran en el manifiesto como cualquier otro fichero.
-  for f in mods/cockpit plugins/esenciales; do
+  for f in mods/cockpit plugins/esenciales sandbox; do
     [ -d "$KIT/$f" ] || continue
     if pz="$(opcional_de "scc/$f/x")"; then seleccionada "$pz" || continue; fi
     while IFS= read -r -d '' src; do
@@ -735,6 +769,7 @@ run_diff_first() {
   aviso_claude_md
   aviso_desactivados
   avisos_settings "$CLAUDE_HOME/settings.json"
+  avisos_sandbox "$out/settings.json"
 
   if is_git_repo_with_remote; then
     echo
@@ -928,6 +963,7 @@ aviso_conservadas
 aviso_claude_md
 aviso_desactivados
 avisos_settings "$CLAUDE_HOME/settings.json"
+avisos_sandbox "$CLAUDE_HOME/settings.json"
 aviso_path
 if [ -n "${LINK_AJENOS:-}" ]; then
   echo "==> AVISO: no se enlazo$LINK_AJENOS (ya existia en $LOCAL_BIN). Usa la ruta $CLAUDE_HOME/bin/<nombre> o resuelve el conflicto."
