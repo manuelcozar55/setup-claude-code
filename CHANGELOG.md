@@ -40,6 +40,7 @@ los transcripts solo guardan 14 días, así que la columna «antes» es corta).
 - Cockpit: el handoff automático ya no falla en silencio: cada vez que no salta, salta o algo impide guardar o limpiar, deja una línea en `~/.claude/session-logs/handoff-cockpit.log` (fecha, sesión, evento, motivo, % de contexto)
 - Cockpit: el `/clear` autónomo guarda antes la respuesta final entera en `ultima-respuesta.md` junto al nucleo (si no puede, no limpia) y la banda da la ruta; la misión de la continuación muestra el último encargo, con el inicial detrás
 - `handoff --desde --ranura` funciona dentro del sandbox: la ranura propia se reconoce por `.sesion`, que los hooks mantienen con el session_id vigente tras `/clear`; el aviso tras compactar en `~` dicta la orden con `--ranura`
+- `handoff` en el sandbox ya no da por muerto a un dueño ajeno (no pisa el estado ni quita el proyecto a otra sesión viva), y el arranque en `~` dicta `--proyecto` con `--sesion` y `--ranura`
 - «Último turno (auto)» legible: el texto se corta en final de frase o de palabra con «…», y las rutas de «Tocados» por la izquierda, sin repetir
 - `scripts/compact-audit.py` mide el arranque tras compactar con el primer `usage` real, no con `postTokens` (que omite ~60k fijos): «destruido por evento» pasa del ~91 % aparente al 64 % real
 - Cockpit: un agente que sale del registro tras terminar conserva cómo acabó (hecho, falló, detenido), según el parte que recibe el padre (`agent.report`), en vez de quedar «sin confirmar»
