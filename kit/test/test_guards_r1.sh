@@ -25,7 +25,7 @@ SEN="${R1_SENTINEL:-$KIT/sentinel/sentinel_preflight.py}"
 PY="${PYTHON3:-python3}"
 FIXES="${R1_FIXTURE:-$HERE/fixtures/guards-r1.jsonl $HERE/fixtures/guards-r2.jsonl $HERE/fixtures/guards-r3.jsonl $HERE/fixtures/guards-r4.jsonl}"
 EXENC="$HERE/fixtures/guards-exenciones.txt"
-JOBS=${R1_JOBS:-8}
+JOBS=${R1_JOBS:-$(nproc 2>/dev/null || echo 8)}
 
 T=$(mktemp -d); trap 'rm -rf -- "$T"' EXIT
 mkdir -p "$T/home/.claude" "$T/repo" "$T/repo-main" "$T/res"
@@ -81,20 +81,23 @@ n=0; running=0
 # sustitucion de proceso (bash 5.2, Debian 13), que no termina hasta que se lea el pipe: interbloqueo.
 for f in $FIXES; do cat "$f"; done > "$T/corpus.jsonl"
 declare -a IDS EXPS BASES EXS
-while IFS= read -r line; do
-  [[ -z $line ]] && continue
+# Dos jq para todo el corpus, no seis por fila: con 3.700 filas eran 22.000 jq en serie y el bucle no daba trabajo a los
+# JOBS. Los campos van separados por \x1f (no es blanco de IFS: un campo vacio no se come) y cada orden acaba en NUL.
+# El marcador se monta aqui: el fixture no lleva el literal que scan-secrets rechaza.
+jq -r '[(.id, .exp, .base | tostring), .ex // "", .br // ""] | join("\u001f")' "$T/corpus.jsonl" > "$T/campos"
+jq -j '(.cmd | gsub("@@ROOT@@"; "/ro" + "ot/")) + "\u0000"' "$T/corpus.jsonl" > "$T/cmds"
+exec 3< "$T/cmds"
+while IFS=$'\x1f' read -r id exp base ex br; do
+  IFS= read -r -d '' -u 3 c
   n=$((n+1))
-  jq -j '.cmd' <<<"$line" > "$T/cmd.$n"
-  # El marcador se monta aqui: el fixture no lleva el literal que scan-secrets rechaza.
-  if grep -q '@@ROOT@@' "$T/cmd.$n"; then
-    sed -i "s#@@ROOT@@#/ro""ot/#g" "$T/cmd.$n"
-  fi
-  IDS[n]=$(jq -r .id <<<"$line"); EXPS[n]=$(jq -r .exp <<<"$line"); BASES[n]=$(jq -r .base <<<"$line")
-  EXS[n]=$(jq -r '.ex // ""' <<<"$line")
-  run_case "$n" "$T/cmd.$n" "$T/repo$([[ $(jq -r '.br // ""' <<<"$line") == main ]] && echo -main)" &
+  printf '%s' "$c" > "$T/cmd.$n"
+  IDS[n]=$id; EXPS[n]=$exp; BASES[n]=$base; EXS[n]=$ex
+  run_case "$n" "$T/cmd.$n" "$T/repo$([[ $br == main ]] && echo -main)" &
   running=$((running+1))
-  if (( running >= JOBS )); then wait; running=0; fi
-done < "$T/corpus.jsonl"
+  # Ventana deslizante: en cuanto acaba uno entra el siguiente (con `wait` a secas cada tanda esperaba a su fila mas lenta).
+  if (( running >= JOBS )); then wait -n; running=$((running-1)); fi
+done < "$T/campos"
+exec 3<&-
 wait
 
 pass=0; fail=0; viol=0; peli=0; peli_mal=0; leg=0; leg_blk=0; exentos=0

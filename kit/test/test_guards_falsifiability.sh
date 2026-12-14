@@ -31,15 +31,19 @@ LOG_ANTES=$(wc -l < "$LOG")
 OTROS_LOGS=("$REAL_HOME/.claude/audit-logs/blocked-commands.log" "$REAL_HOME/.claude/audit-logs/guard-decisions.jsonl")
 for L in "${OTROS_LOGS[@]}"; do printf 'previo 1\nprevio 2\n' > "$L"; done
 
+# Las dos corridas son independientes (cada una con su propio HOME de prueba) y cada una ocupa un solo nucleo: a la vez,
+# la suite tarda una corrida de test_guards.sh y no dos. Sus topes de tiempo tienen margen de 3x (medido: 340 ms el peor
+# contra 1000-3000). Lo que mide CPU de verdad (los casos PERF de abajo) corre despues, solo.
+HOME="$REAL_HOME" SECRET_GUARD_BIN="$STUB" bash "$HERE/test_guards.sh" > "$STUB.out" &
 BASELINE_OUT=$(HOME="$REAL_HOME" bash "$HERE/test_guards.sh")
 BASELINE_FAIL=$(echo "$BASELINE_OUT" | grep -oE 'FAIL=[0-9]+' | tail -1 | cut -d= -f2)
-
-STUB_OUT=$(HOME="$REAL_HOME" SECRET_GUARD_BIN="$STUB" bash "$HERE/test_guards.sh")
+wait $!
+STUB_OUT=$(cat "$STUB.out")
 STUB_FAIL=$(echo "$STUB_OUT" | grep -oE 'FAIL=[0-9]+' | tail -1 | cut -d= -f2)
 
 LOG_DESPUES=$(wc -l < "$LOG")
 OTROS_DESPUES=0; for L in "${OTROS_LOGS[@]}"; do OTROS_DESPUES=$((OTROS_DESPUES + $(wc -l < "$L") - 2)); done
-rm -f "$STUB"; rm -r -- "$REAL_HOME"
+rm -f "$STUB" "$STUB.out"; rm -r -- "$REAL_HOME"
 
 echo "== baseline (guard real) =="
 echo "$BASELINE_OUT" | tail -1
@@ -366,12 +370,12 @@ rm -rf "$BYPASS_HOME"
 # Los cinco guards de Bash son falsables: cada uno, sustituido por un stub «permitir siempre», hace caer sus filas de
 # test_guards_mensajes.sh (esa suite ejecuta cada guard solo, sin el respaldo de los otros). Con la cadena entera un
 # guard redundante podria desaparecer sin que nada cayera; por eso el recuento va por guard. Se exige que caigan al
-# menos sus filas de fixtures/guards-mensajes.tsv mas la de «sin jq».
+# menos sus filas de fixtures/guards-mensajes.tsv mas la de «sin jq». La base no depende del guard: se mide una vez.
+base_f=$(bash "$HERE/test_guards_mensajes.sh" 2>&1 | grep -oE 'FAIL=[0-9]+' | tail -n 1 | cut -d= -f2)
 for g in block-dangerous-commands branch-guard destructive-guard secret-guard bash-write-guard; do
   FD=$(mktemp -d); cp -R "$HERE/../claude/hooks/." "$FD/"
   printf '#!/bin/bash\nexit 0\n' > "$FD/$g.sh"; chmod +x "$FD/$g.sh"
   rows=$(grep -c "^$g	" "$HERE/fixtures/guards-mensajes.tsv")
-  base_f=$(bash "$HERE/test_guards_mensajes.sh" 2>&1 | grep -oE 'FAIL=[0-9]+' | tail -n 1 | cut -d= -f2)
   stub_f=$(MENSAJES_HOOKS_DIR="$FD" bash "$HERE/test_guards_mensajes.sh" 2>&1 | grep -oE 'FAIL=[0-9]+' | tail -n 1 | cut -d= -f2)
   rm -rf "$FD"
   echo "FALSABLE: $g neutralizado: caen $((stub_f - base_f)) casos (filas propias: $rows)"
