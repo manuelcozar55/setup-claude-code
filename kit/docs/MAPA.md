@@ -41,7 +41,7 @@ Todas las que leen los hooks, las órdenes de `bin/` y Sentinel con un valor por
 | `CC_PROTECT_BRANCHES` | `branch-guard.sh` |
 | `CC_SAFE_DELETE_DIRS` | `cmdnorm.sh` |
 | `CC_WARN_DIR` | `optional-hook.sh` |
-| `CLAUDE_HOME` | `agentes.sh`, `efectividad`, `handoff`, `nucleo-nudge.sh`, `nucleo.sh`, `pre-compact.sh`, `session-start-estado.sh` |
+| `CLAUDE_HOME` | `agentes.sh`, `autosave.sh`, `efectividad`, `handoff`, `nucleo-nudge.sh`, `nucleo.sh`, `pre-compact.sh`, `session-start-estado.sh` |
 | `COCKPIT_AUTO_HANDOFF` | `nucleo-nudge.sh` |
 | `CUPO_UMBRAL` | `cupo` |
 | `NUCLEO_AUTOINICIO` | `handoff` |
