@@ -37,6 +37,17 @@ ck "$err0" "" "doctor no escribe en stderr sobre instalación limpia"
 rm "$CLAUDE_HOME/AGENTS.md"
 set +e; run_doctor; rc=$?; set -e
 ck "$rc" "1" "doctor FAIL si falta AGENTS.md"
+# Reglas repartidas en varios ficheros: sin $CLAUDE_HOME/AGENTS.md, pero CLAUDE.md importa uno que existe.
+cp "$CLAUDE_HOME/CLAUDE.md" "$tmp/CLAUDE.md.guardado"
+mkdir -p "$CLAUDE_HOME/compartido"; echo "# reglas" > "$CLAUDE_HOME/compartido/AGENTS.md"
+printf '%s\n' '@compartido/AGENTS.md' > "$CLAUDE_HOME/CLAUDE.md"
+set +e; imp="$(env -u ANTHROPIC_BASE_URL HOME="$tmp/home" XDG_CONFIG_HOME="$tmp/home/.config" bash "$KIT/doctor.sh" 2>&1)"; rc=$?; set -e
+ck "$rc" "0" "doctor PASS si CLAUDE.md importa un AGENTS.md de otra ruta que existe"
+ck "$(grep -c '^INFO · AGENTS.md no esta en .*compartido/AGENTS.md' <<<"$imp")" "1" "y dice desde dónde lo importa"
+rm "$CLAUDE_HOME/compartido/AGENTS.md"
+set +e; run_doctor; rc=$?; set -e
+ck "$rc" "1" "doctor FAIL si el AGENTS.md importado tampoco existe"
+rmdir "$CLAUDE_HOME/compartido"; cp "$tmp/CLAUDE.md.guardado" "$CLAUDE_HOME/CLAUDE.md"
 HOME="$tmp/home" bash "$KIT/install.sh" >/dev/null 2>&1
 # B-08: un agente personal no se cuenta como del kit
 printf -- '---\nname: planner\n---\n' > "$CLAUDE_HOME/agents/planner.md"

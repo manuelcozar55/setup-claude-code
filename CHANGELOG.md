@@ -9,6 +9,11 @@ etiquetado.
 
 ### Fixed
 
+- **`doctor.sh` daba FAIL («componente obligatorio del kit ausente: AGENTS.md») a quien reparte
+  sus reglas en varios ficheros.** El propio doctor ya aceptaba que `CLAUDE.md` importe un
+  `AGENTS.md` desde cualquier ruta (`@compartido/AGENTS.md`), pero el inventario seguía exigiendo
+  el fichero en `~/.claude/`. Ahora, si falta ahí y `CLAUDE.md` importa uno que existe, lo dice en
+  una línea INFO con la ruta y no falla. Un import que no lleva a ningún fichero sigue siendo FAIL.
 - **`test_session_start_equivalencia.sh` caía una de cada pocas veces en `desde-home.txt`** (una
   vez en el CI del PR #84 y otra en un `make test` local, las dos con la máquina cargada). El
   índice de tareas ordena por el mtime de cada `nucleo.md`, en segundos, y en empate por ruta; el

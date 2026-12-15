@@ -217,6 +217,20 @@ done
 # eso ya paso: dos guards llevaban meses distintos entre el kit y su copia de origen, con la
 # version endurecida en un lado y la antigua en el otro, y nadie lo noto.
 derivados=0; derivados_lista=""; ausentes=0; no_ejecutables=0
+# agents_importado: la ruta de un AGENTS.md que CLAUDE.md importa y que existe. Quien reparte sus reglas en varios
+# ficheros (@compartido/AGENTS.md) no tiene $CLAUDE_HOME/AGENTS.md y las lee igual: el import se resuelve como lo
+# resuelve Claude Code (relativo al CLAUDE.md, «~/» al HOME). Un import que no lleva a ningun fichero no cuenta.
+agents_importado() {
+  local p
+  [ -f "$CLAUDE_HOME/CLAUDE.md" ] || return 1
+  while IFS= read -r p; do
+    p=${p#@}
+    # shellcheck disable=SC2088  # la «~» es literal: es el texto del import, no una ruta del shell
+    case "$p" in "~/"*) p="$HOME/${p#\~/}" ;; /*) ;; *) p="$CLAUDE_HOME/$p" ;; esac
+    if [ -f "$p" ]; then printf '%s' "$p"; return 0; fi
+  done < <(command grep -oE '@[^[:space:]]*AGENTS\.md' "$CLAUDE_HOME/CLAUDE.md")
+  return 1
+}
 # Presencia completa de los dos arboles que despliega install.sh. -f acepta
 # symlinks que resuelven a fichero: las skills proyectadas son personalizacion
 # legitima. Los bytes distintos son WARN, nunca FAIL. Los datos de IOC son
@@ -238,6 +252,10 @@ for tree in claude sentinel; do
     # Una pieza opcional que no esta instalada no es un fallo (se lista abajo como «opcional, no instalada»).
     if pz="$(opcional_de "$nombre")" && ! pieza_instalada "$CLAUDE_HOME" "$pz"; then continue; fi
     if [ ! -f "$dst" ]; then
+      if [ "$nombre" = AGENTS.md ] && imp="$(agents_importado)"; then
+        echo "INFO · AGENTS.md no esta en $CLAUDE_HOME: tu CLAUDE.md lo importa desde $imp"
+        continue
+      fi
       if desact_consta "$nombre"; then
         case "$nombre" in hooks/*|sentinel/*) guard_apagado "$nombre" && continue ;; esac
         echo "INFO · desactivado por ti (consta en .kit-desactivados): $nombre"
