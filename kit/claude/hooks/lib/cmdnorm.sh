@@ -731,17 +731,18 @@ cmdn_not_link() {
 
 # cmdn_doc_real "$cabecera": en una cabecera `cat`/`tee` con heredoc, cada palabra .md/.txt resuelve, con el disco como esta, donde dice
 # el texto y no es un enlace duro; si no, el cuerpo deja de ser dato (un `notas.md` que apunta a .git/hooks/pre-commit lo ejecutaria git).
-# shortcut: mira desde $PWD, como cmdn_rm_proof; si el Bash de la sesion corre en otro directorio no lo ve, pasar .cwd del hook si importa.
+# Mira desde el .cwd del payload (el directorio del Bash de la sesion; los guards lo dejan en GUARDLOG_PAYLOAD) y, sin el, desde $PWD.
 cmdn_doc_real() {
-  local w
+  local w d=$PWD c
   local -a ws
   [[ $1 =~ ^(cat|tee)\  && $1 == *'<<'* ]] || return 0
+  c=$(jq -r '.cwd // empty' <<<"${GUARDLOG_PAYLOAD:-}" 2>/dev/null) && [[ $c == /* ]] && d=$c
   read -ra ws <<<"$1"
   for w in "${ws[@]}"; do
     w=${w#>>}; w=${w#>}
     [[ $w == *.md || $w == *.txt ]] || continue
-    cmdn_not_link "$PWD" "$w" || return 1
-    [[ ! -e $PWD/$w || -z $(find "$PWD/$w" -maxdepth 0 -links +1 2>/dev/null) ]] || return 1
+    cmdn_not_link "$d" "$w" || return 1
+    [[ ! -e $d/$w || -z $(find "$d/$w" -maxdepth 0 -links +1 2>/dev/null) ]] || return 1
   done
 }
 

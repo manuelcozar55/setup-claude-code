@@ -28,4 +28,7 @@ caso() {
 : > notas.md; caso allow "notas.md normal: el cuerpo es dato"
 rm notas.md; ln -s ../victima notas.md; caso deny "notas.md enlace simbolico: el cuerpo se juzga"
 rm notas.md; : > ../victima; ln ../victima notas.md; caso deny "notas.md enlace duro: el cuerpo se juzga"
+# El hook corre en otro directorio que el Bash de la sesion: manda el .cwd del payload.
+J=$(jq -c --arg d "$T/p" '. + {cwd: $d}' <<<"$J"); cd "$T/home" || exit 1
+caso deny "hook en otro directorio, .cwd con el enlace: el cuerpo se juzga"
 exit "$rc"
