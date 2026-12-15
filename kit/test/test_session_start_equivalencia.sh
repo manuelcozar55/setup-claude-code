@@ -44,6 +44,9 @@ R5=$T/r5; repo "$R5"; printf '# Estado del proyecto\nESTADO-PLANO-MARCA\n' >"$R5
 R7=$T/r7; repo "$R7"; mkdir -p "$R7/.claude/estado"; printf '%s\n' "$NUCLEO" >"$R7/.claude/estado/nucleo.md"; memoria "$R7" 70
 R8=$T/r8; repo "$R8"; mkdir -p "$R8/.claude/estado"; printf '%s\n' "$NUCLEO" >"$R8/.claude/estado/nucleo.md"
 mkdir -p "$HOME/.claude/estado"
+# El índice de tareas ordena por mtime (en segundos) y, en empate, por ruta: los nucleo.md recién creados llevan todos
+# el mismo instante, o bajo carga cruzan un segundo, el orden se invierte y el caso desde-home cae una de cada pocas veces.
+AHORA=$(date +%s); for r in "$R2" "$R4" "$R7" "$R8"; do touch -d "@$AHORA" "$r/.claude/estado/nucleo.md"; done
 
 # corre <caso> <cwd> <sid> <source> [VAR=valor…] : añade al fichero del caso los dos flujos y los rc de esa source.
 corre() {
@@ -85,8 +88,9 @@ kill "$PA" "$PB" 2>/dev/null
 
 # Lo que cambia entre ejecuciones (ruta del mktemp, también codificada como la codifica Claude Code, y la hora de
 # <git-hechos>) fuera de los golden. También la fecha del índice de tareas: es el mtime de cada nucleo.md, que el test
-# acaba de crear, así que es la de hoy (el golden llevaba la del día en que se capturó y solo pasaba ese día).
-TC=$(printf '%s' "$T" | sed 's/[^A-Za-z0-9]/-/g'); HOY=$(date +%F)
+# acaba de crear, así que es la de hoy (el golden llevaba la del día en que se capturó y solo pasaba ese día); sale de
+# AHORA y no de otro `date`, o un test que cruza la medianoche UTC compara dos días distintos.
+TC=$(printf '%s' "$T" | sed 's/[^A-Za-z0-9]/-/g'); HOY=$(date -u -d "@$AHORA" +%F)
 for f in "$T"/out/*.txt; do sed -i -e "s|$T|@T@|g" -e "s|$TC|@T@|g" -e 's|calculado=\\"[^\\]*\\"|calculado=\\"@HORA@\\"|g' -e "s|· $HOY\\\\n|· @HOY@\\\\n|g" "$f"; done
 
 if [ "${GOLDEN_ACTUALIZAR:-}" = 1 ]; then
@@ -96,7 +100,9 @@ n=0
 for f in "$T"/out/*.txt; do
   b=$(basename "$f"); n=$((n+1))
   if [ -f "$GOLD/$b" ] && cmp -s "$f" "$GOLD/$b"; then ok "equivalencia $b" 1 1
-  else ok "equivalencia $b" 1 0; [ -f "$GOLD/$b" ] && diff "$GOLD/$b" "$f" | head -20 | cut -c1-300; fi
+  # Cada línea es un JSON de varios KB: partido en trozos de 200 columnas, el diff enseña el trozo que cambia y no el
+  # principio común de la línea (que es lo único que dejaba ver el recorte de antes).
+  else ok "equivalencia $b" 1 0; [ -f "$GOLD/$b" ] && diff <(fold -w 200 "$GOLD/$b") <(fold -w 200 "$f") | head -40; fi
 done
 ok "no sobra ningún golden" "$(find "$GOLD" -name '*.txt' | wc -l | tr -d ' ')" "$n"
 # Los fixtures se ven vivos: cada rama que se compara tiene que haber emitido algo (si no, el test compararía vacío con vacío).

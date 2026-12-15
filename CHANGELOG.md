@@ -7,6 +7,17 @@ etiquetado.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`test_session_start_equivalencia.sh` caía una de cada pocas veces en `desde-home.txt`** (una
+  vez en el CI del PR #84 y otra en un `make test` local, las dos con la máquina cargada). El
+  índice de tareas ordena por el mtime de cada `nucleo.md`, en segundos, y en empate por ruta; el
+  test creaba los de `r2`, `r4` y `r7` seguidos y contaba con que cayeran en el mismo segundo. Si
+  cruzaban uno, el orden se invertía. Ahora los tres llevan el mismo instante, y la fecha que se
+  enmascara sale de ese instante y no de un segundo `date`. El hook no cambia: ordenar por mtime
+  es lo que debe hacer. Al fallar, el test parte cada línea en trozos de 200 columnas antes del
+  `diff`: el recorte a 300 caracteres de antes solo enseñaba el principio común de la línea.
+
 ## [3.2.0] - 2026-12-15
 
 ### Cifras
