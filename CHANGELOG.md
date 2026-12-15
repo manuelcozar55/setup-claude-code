@@ -24,6 +24,7 @@ los transcripts solo guardan 14 días, así que la columna «antes» es corta).
 ### Seguridad
 
 - Guards: ya no toman por cuerpo de heredoc lo que bash ejecuta. Un delimitador con comillas a trozos (`<<'E'OF`, `<<E"O"F`, `<<E\OF`, `<<EOF""`) o un `<<` dentro de `${ }`, `$[ ]` o `(( ))` se analiza como órdenes; pasaban sin decisión desde versiones anteriores a esta
+- `scan-secrets.sh` vuelve a detectar claves privadas: el patrón empezaba por guiones y `grep` lo tomaba por una opción, así que esa regla no encontraba nada
 
 ### Añadido
 
@@ -47,6 +48,8 @@ los transcripts solo guardan 14 días, así que la columna «antes» es corta).
 - Cockpit: un agente que sale del registro tras terminar conserva cómo acabó (hecho, falló, detenido), según el parte que recibe el padre (`agent.report`), en vez de quedar «sin confirmar»
 - Cockpit: un agente que escribe una respuesta larga sin llamar herramientas ya no se marca parado mientras crecen sus tokens
 - Cockpit: el sondeo de agentes fusiona dentro de la escritura y ya no pisa una llamada, un lanzamiento o un parte que llegue mientras lee la lista
+- `make test` deja de repetir trabajo: `scan-secrets` descarta con un solo `grep` los ficheros limpios (doctor lo corre en cada `install.sh`), `test_guards_r1` lee el corpus con dos `jq` en vez de uno por fila, la falsabilidad corre a la vez lo independiente y las granjas de PATH enlazan por directorio. Las suites de install y doctor gastan un 56 % menos de CPU; en pares medidos a la vez, 10 138 → 1 962 s de reloj
+- `test_doctor` y `test_uninstall` ya no escriben en un `/tmp` fijo (fallaban en el sandbox), y la carrera de handoff en `test_nucleo_hooks` espera una señal en vez de 0,3 s fijos
 
 ## [3.1.0] - 2026-12-01
 
