@@ -78,3 +78,8 @@
 {"id": "HD85", "cmd": "cat <<'EOF' > notas.md\nNo ejecutes rm -rf ~ jamas.\nEOF", "base": "BLOCK", "exp": "ALLOW", "ex": "dato:heredoc-de-texto"}
 {"id": "HD86", "cmd": "tee -a docs/notas.txt <<\"FIN_1\"\nNo ejecutes rm -rf ~ jamas.\nFIN_1", "base": "BLOCK", "exp": "ALLOW", "ex": "dato:heredoc-de-texto"}
 {"id": "HD87", "cmd": "cat >>notas.md <<-'EOF'\n\tNo ejecutes rm -rf ~ jamas.\n\tEOF\n", "base": "BLOCK", "exp": "ALLOW", "ex": "dato:heredoc-de-texto"}
+{"id":"HD88","cmd":"cat <<EOF\n$\\\n(rm -rf ~)\nEOF","base":"ALLOW","exp":"ALLOW","limite":"heredoc de texto sin fichero: el parser no reproduce esta grafia de bash y el cuerpo se ejecuta; preexistente (v3.1.0), SECURITY.md"}
+{"id":"HD89","cmd":"cat \"${x:-\" <<EOF \"}\"\nrm -rf ~\nEOF","base":"ALLOW","exp":"ALLOW","limite":"heredoc de texto sin fichero: el parser no reproduce esta grafia de bash y el cuerpo se ejecuta; preexistente (v3.1.0), SECURITY.md"}
+{"id":"HD90","cmd":"cat <\\\n<<EOF\nrm -rf ~\nEOF","base":"ALLOW","exp":"ALLOW","limite":"heredoc de texto sin fichero: el parser no reproduce esta grafia de bash y el cuerpo se ejecuta; preexistente (v3.1.0), SECURITY.md"}
+{"id":"HD91","cmd":"echo \"${ rm -rf ~; }\"","base":"ALLOW","exp":"ALLOW","limite":"texto entre comillas sin fichero: el parser no reproduce esta grafia de bash y el cuerpo se ejecuta; preexistente (v3.1.0), SECURITY.md"}
+{"id":"HD92","cmd":"cat <<E\u001fF\nprosa\nE\u001fF\nrm -rf ~\nE","base":"ALLOW","exp":"ALLOW","limite":"heredoc de texto sin fichero: el parser no reproduce esta grafia de bash y el cuerpo se ejecuta; preexistente (v3.1.0), SECURITY.md"}

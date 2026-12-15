@@ -15,4 +15,17 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 T=$(mktemp -d); trap 'rm -r -- "$T"' EXIT
 printf 'import sys\nsys.stdin.read()\n' > "$T/sentinel_permite.py"
 export R1_FIXTURE="$HERE/fixtures/guards-heredoc-doc.jsonl" R1_SENTINEL="$T/sentinel_permite.py"
-bash "$HERE/test_guards_r1.sh"
+bash "$HERE/test_guards_r1.sh"; rc=$?
+# El destino se mira en disco: un notas.md que es enlace (simbolico o duro) a otro fichero no es un documento y el cuerpo se juzga.
+J=$(jq -nc --arg c $'cat > notas.md <<\'EOF\'\nrm -rf ~\nEOF' '{tool_name:"Bash",tool_input:{command:$c}}')
+mkdir -p "$T/p" "$T/home" && cd "$T/p" || exit 1
+caso() {
+  local out got=allow
+  out=$(HOME="$T/home" CC_BLOCK_LOG="$T/blocked.log" bash "$HERE/../claude/hooks/block-dangerous-commands.sh" <<<"$J" 2>/dev/null)
+  [[ $out == *'"deny"'* ]] && got=deny
+  if [[ $got == "$1" ]]; then echo "ok - $2"; else echo "NOT ok - $2 (sale $got)"; rc=1; fi
+}
+: > notas.md; caso allow "notas.md normal: el cuerpo es dato"
+rm notas.md; ln -s ../victima notas.md; caso deny "notas.md enlace simbolico: el cuerpo se juzga"
+rm notas.md; : > ../victima; ln ../victima notas.md; caso deny "notas.md enlace duro: el cuerpo se juzga"
+exit "$rc"

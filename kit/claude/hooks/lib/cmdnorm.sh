@@ -622,6 +622,8 @@ cmdn_parse() {
   # Un byte de control (salvo tabulador y salto de linea) quita la exencion del heredoc a documento. Se mira el texto CRUDO: la
   # limpieza de abajo cambia \034-\037 por espacios y el delimitador `E\037F` cerraria en otra linea que en bash.
   [[ $raw == *[[:cntrl:]]* ]] && rawctl=1
+  # Tambien la quita un destino que en disco no es lo que dice el texto (enlace a .git/hooks o a ~/.bashrc): rawctl = sin exencion.
+  (( rawctl )) || cmdn_doc_real "${1%%$'\n'*}" || rawctl=1
   # Los cuatro bytes de control con los que el parser separa sus salidas (\034-\037) no pueden ir en el comando: un \036 propio
   # desplazaria texto, EXEC y segmentos. Bash no los trata como separador, asi que pasan a espacio.
   set -- "${1//[$'\034\035\036\037']/ }"
@@ -725,6 +727,22 @@ cmdn_not_link() {
   r=$(realpath -m -- "$1/$2" 2>/dev/null) || return 1
   [[ $r == "${b%/}/$2" ]] || return 1
   CMDN_RM_RESOLVED=$r
+}
+
+# cmdn_doc_real "$cabecera": en una cabecera `cat`/`tee` con heredoc, cada palabra .md/.txt resuelve, con el disco como esta, donde dice
+# el texto y no es un enlace duro; si no, el cuerpo deja de ser dato (un `notas.md` que apunta a .git/hooks/pre-commit lo ejecutaria git).
+# shortcut: mira desde $PWD, como cmdn_rm_proof; si el Bash de la sesion corre en otro directorio no lo ve, pasar .cwd del hook si importa.
+cmdn_doc_real() {
+  local w
+  local -a ws
+  [[ $1 =~ ^(cat|tee)\  && $1 == *'<<'* ]] || return 0
+  read -ra ws <<<"$1"
+  for w in "${ws[@]}"; do
+    w=${w#>>}; w=${w#>}
+    [[ $w == *.md || $w == *.txt ]] || continue
+    cmdn_not_link "$PWD" "$w" || return 1
+    [[ ! -e $PWD/$w || -z $(find "$PWD/$w" -maxdepth 0 -links +1 2>/dev/null) ]] || return 1
+  done
 }
 
 # cmdn_rm_proof "$operando": PRUEBA POSITIVA de que un operando de `rm -rf` parece un directorio de build (lista cerrada). Devuelve 0 y

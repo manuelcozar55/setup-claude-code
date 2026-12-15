@@ -132,7 +132,7 @@ separador y su origen** (`;`, `&&`, `|`, subshell, `$(…)`, heredoc) y reconoce
   del operando relativo; el `rm` sin sustitución y sin compartir tubería ni fondo con la orden siguiente. Un `cd` no toca el disco;
   cualquier otra orden antes (`ln`, `mkdir`, `git checkout`), un `;`, un `||` o un subshell devuelven el veredicto de la base.
   **Familias retiradas** (cuatro rondas de revisión las rompieron una y otra vez; no se parchean, se quitan, y vuelve el veredicto de
-  la base): (1) escribir un texto a un fichero como dato (`echo … > f`, `cat > f <<EOF`, `tee f`, `sort -o`), salvo el cuerpo de un heredoc a un documento (`cat > notas.md <<'EOF'`, `.md`/`.txt` con ruta relativa sin `..` ni componentes ocultos, la orden entera es esa cabecera con el delimitador entrecomillado, `<<'EOF'` o `<<"EOF"`, y el cuerpo, sin nada más ni bytes de control; con `<<EOF` sin comillas vale el veredicto de la base), que vuelve a ser dato (`fix/heredoc-a-doc-como-dato`); (2) `uniq` y `xxd`
+  la base): (1) escribir un texto a un fichero como dato (`echo … > f`, `cat > f <<EOF`, `tee f`, `sort -o`), salvo el cuerpo de un heredoc a un documento (`cat > notas.md <<'EOF'`, `.md`/`.txt` con ruta relativa sin `..` ni componentes ocultos y que en disco no es un enlace, la orden entera es esa cabecera con el delimitador entrecomillado, `<<'EOF'` o `<<"EOF"`, y el cuerpo, sin nada más ni bytes de control; con `<<EOF` sin comillas vale el veredicto de la base), que vuelve a ser dato (`fix/heredoc-a-doc-como-dato`); (2) `uniq` y `xxd`
   como receptores de texto; (3) los programas de `sed` y `awk` como prosa; (4) `rm -rf` de un directorio de build (`build-relativo`,
   `home-proyecto-build`, `tmp-subruta`) como permiso; (5) `--force-with-lease` como permiso. Qué ve la persona ahora: en (1) a (3)
   la orden se **bloquea** como antes de las exenciones (o pregunta, si el veredicto de la base era preguntar); en (4), si la ruta
@@ -165,7 +165,10 @@ separador y su origen** (`;`, `&&`, `|`, subshell, `$(…)`, heredoc) y reconoce
 un intérprete (`python3 -c "import shutil; shutil.rmtree('/home/u')"`, `perl -e "unlink glob q(/home/*/*)"`: el hook ve
 texto, no lo que ejecutará Python o Perl), `eval "$X"` y `bash -c "$X"` con el valor construido antes, un nombre armado
 con comillas (`cur''l`, `b""ash`), `ssh host '<orden destructiva>'` (lo que corre en otra máquina queda fuera del guard local),
-`rsync --delete` y cualquier cosa que borre sin nombrar una ruta. También pasan, y ya
+`rsync --delete` y cualquier cosa que borre sin nombrar una ruta. Tampoco ve un texto sin fichero cuyo contenido bash ejecuta por
+una grafía que el parser no reproduce: continuación de línea dentro de `$(` (`$\`+salto+`( )`), `${ orden; }` de bash 5.2+, un `<<`
+entre comillas dentro de `${ }` y un here-string montado con `<\`+salto (filas `limite` HD88-HD92 de
+`test/fixtures/guards-heredoc-doc.jsonl`, que ya pasaban en v3.1.0). También pasan, y ya
 pasaban en la versión anterior, estos que la revisión R1 midió (34 filas `limite` en `test/fixtures/guards-r1.jsonl`: 31 que la
 base ya dejaba pasar y 3 falsos positivos preexistentes que siguen bloqueados, L36, Q17 y Q74; y otras 111 de la ronda 2 en
 `guards-r2.jsonl`, todas con el mismo veredicto que la base):
