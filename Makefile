@@ -37,6 +37,7 @@ test: ## Corre las suites de test (NO incluye el eval set: ese cuesta dinero)
 	bash kit/test/test_guards_veredictos.sh
 	bash kit/test/test_guards_mensajes.sh
 	bash kit/test/test_guards_r1.sh
+	bash kit/test/test_guards_heredoc_doc.sh
 	bash kit/test/test_guards_monotonia.sh
 	bash kit/test/test_guards_degradacion.sh
 	bash kit/test/test_guardlog.sh
@@ -65,6 +66,7 @@ test: ## Corre las suites de test (NO incluye el eval set: ese cuesta dinero)
 	bash kit/test/test_install_plan.sh
 	bash kit/test/test_install_scc_deps.sh
 	bash kit/test/test_install_con.sh
+	bash kit/test/test_install_sandbox.sh
 	bash kit/test/test_uninstall_kit.sh
 	bash kit/test/test_bump.sh
 	bash kit/test/test_empaquetar_entrega.sh

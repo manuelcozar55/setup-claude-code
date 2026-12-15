@@ -68,7 +68,7 @@ ck "$before2" "$after2" "sin argumentos (modo por defecto) tampoco modifica nada
 # instalacion).
 latest_backup_dir="$(find "$CLAUDE_HOME/backups" -mindepth 1 -maxdepth 1 -type d | LC_ALL=C sort | tail -1)"
 expected_restore="$(cat "$latest_backup_dir/.gitleaks.toml")"
-bash "$UNINSTALL" --apply >/tmp/uninstall_apply_out.$$.log 2>&1
+bash "$UNINSTALL" --apply >"$tmp/uninstall_apply_out.log" 2>&1
 apply_rc=$?
 ck "$apply_rc" "0" "--apply sale con exit 0"
 after_restore="$(cat "$CLAUDE_HOME/.gitleaks.toml")"
@@ -86,7 +86,6 @@ ck "$([ "$(cat "$CLAUDE_HOME/.gitleaks.toml")" = "$expected_restore" ] && echo m
   "un segundo --apply restaura otra vez el backup interno, no el ZIP de seguridad del primero"
 ck "$(bash "$UNINSTALL" --dry-run 2>&1 | grep -c 'backup interno de install.sh')" "1" \
   "--dry-run sin --from elige un backup interno aunque haya ZIP mas recientes"
-rm -f "/tmp/uninstall_apply_out.$$.log"
 
 # ============================================ Caso 4: ZIP de scripts/backup.sh
 H2="$(setup_home home2)"

@@ -140,12 +140,10 @@ fi
 # falle DE VERDAD dentro del hook (un jq no ejecutable o una funcion no lo consiguen).
 NOJQ="$TMP_HOME/nojq"; mkdir -p "$NOJQ"
 IFS=: read -ra CDIRS <<< "$CLEAN_PATH"
+# Un ln por directorio y no uno por binario; sin -f, el primero gana.
 for d in "${CDIRS[@]}"; do
   [ -d "$d" ] || continue
-  for f in "$d"/*; do
-    b="${f##*/}"
-    [ -e "$f" ] && [ "$b" != jq ] && [ ! -e "$NOJQ/$b" ] && ln -s "$f" "$NOJQ/$b"
-  done
+  find -H "$d" -mindepth 1 -maxdepth 1 ! -xtype l ! -name jq -print0 | xargs -0 -r ln -s -t "$NOJQ" 2>/dev/null
 done
 if env -i PATH="$NOJQ" sh -c 'command -v jq >/dev/null 2>&1'; then
   ko "la granja sin jq si tiene jq: el bloque 7 no probaria nada (falsabilidad)"

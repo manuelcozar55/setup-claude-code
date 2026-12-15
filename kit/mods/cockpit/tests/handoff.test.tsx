@@ -51,7 +51,7 @@ const answered = (text: string) => ({ value: { isAnswered: true, text, usage: {}
 function repo(
   on: Parameters<TestBody>[1],
   files: Record<string, string>,
-  opts: { linked?: string; root?: string; tops?: Record<string, string>; links?: string[]; isRepo?: boolean; top?: string; cwd?: string; home?: string; env?: string; autonomo?: string; cli?: number[]; stderr?: string; noBin?: boolean; statePath?: string; claudeHome?: string; stateFails?: boolean; noProject?: boolean; session?: () => string; live?: number | (() => number); bloquea?: () => string; beforeState?: (count: number) => Promise<void>; migrateCode?: number; tope?: number; estadoMd?: string; avisos?: string[]; recibo?: Record<string, unknown> } = {},
+  opts: { linked?: string; root?: string; tops?: Record<string, string>; links?: string[]; isRepo?: boolean; top?: string; cwd?: string; home?: string; env?: string; autoWindow?: string; autonomo?: string; cli?: number[]; stderr?: string; noBin?: boolean; statePath?: string; claudeHome?: string; stateFails?: boolean; noProject?: boolean; session?: () => string; live?: number | (() => number); bloquea?: () => string; beforeState?: (count: number) => Promise<void>; migrateCode?: number; tope?: number; estadoMd?: string; avisos?: string[]; recibo?: Record<string, unknown>; noAppend?: boolean } = {},
 ) {
   clears = 0
   let stateReads = 0
@@ -70,6 +70,7 @@ function repo(
     if (a === 'printenv HOME') return ok(home)
     if (a === 'printenv CLAUDE_HOME') return ok(opts.claudeHome ?? '')
     if (a === 'printenv COCKPIT_AUTO_HANDOFF') return opts.env ? ok(opts.env) : no()
+    if (a === 'printenv CLAUDE_CODE_AUTO_COMPACT_WINDOW') return opts.autoWindow ? ok(opts.autoWindow) : no()
     if (a === 'printenv COCKPIT_AUTONOMO') return opts.autonomo ? ok(opts.autonomo) : no()
     if (a.includes('--show-toplevel')) {
       const found = opts.tops ? opts.tops[e.argv[2] ?? ''] : opts.isRepo === false ? undefined : opts.top ?? '/work/proyecto'
@@ -77,6 +78,12 @@ function repo(
     }
     if (e.argv[0] === 'find') return ok((opts.links ?? []).join('\n'))
     if (e.argv[0] === 'mktemp') return ok(`${TMP}\n`)
+    // The trace log is appended with `sh -c '… >>"$2"' sh <line> <path>`.
+    if (e.argv[0] === 'sh' && e.argv[2]?.includes('>>"$2"')) {
+      if (opts.noAppend) return { value: { exitCode: 1, stdout: '', stderr: 'disco lleno' } } as never
+      files[e.argv[5] ?? ''] = `${files[e.argv[5] ?? ''] ?? ''}${e.argv[4]}\n`
+      return ok()
+    }
     if (e.argv[0] === 'rm') {
       for (const p of e.argv.slice(2)) delete files[p]
       return ok()
@@ -595,7 +602,7 @@ const VOUCHED = `AUTORIZADO: sí\n${PLAN}`
 // The engine beneath the mod: usage (limit 180k = 200k - 20k buffer), agents, fork, clear and fill.
 function auto(
   on: Parameters<TestBody>[1],
-  o: { tokens: number | (() => number); window?: number; agents?: { id: string; status: string }[]; beforeAgents?: () => Promise<void>; usageFailsAfter?: number; forkText?: string | ((prompt: string) => string); nothingToFork?: number; fill?: { isFilled: boolean; refusal?: 'dialog' } | 'throws'; clearFails?: boolean; draft?: string | (() => string); beforeFork?: () => Promise<void>; afterClear?: () => Promise<void> },
+  o: { tokens: number | (() => number); raw?: number; window?: number; noBreakdown?: boolean; agents?: { id: string; status: string }[]; beforeAgents?: () => Promise<void>; usageFailsAfter?: number; forkText?: string | ((prompt: string) => string); nothingToFork?: number; fill?: { isFilled: boolean; refusal?: 'dialog' } | 'throws'; clearFails?: boolean; draft?: string | (() => string); beforeFork?: () => Promise<void>; afterClear?: () => Promise<void> },
 ) {
   const seen = { forks: 0, cleared: 0, fills: [] as string[], toasts: [] as string[], logs: [] as string[], usageCalls: 0 }
   clears = 0
@@ -608,7 +615,7 @@ function auto(
       context: {
         tokens: typeof o.tokens === 'function' ? o.tokens() : o.tokens,
         window: o.window ?? 1_000_000,
-        breakdown: { totalTokens: typeof o.tokens === 'function' ? o.tokens() : o.tokens, rawMaxTokens: 200_000, categories: [{ kind: 'buffer', name: 'Autocompact buffer', tokens: 20_000 }] },
+        ...(o.noBreakdown ? {} : { breakdown: { totalTokens: typeof o.tokens === 'function' ? o.tokens() : o.tokens, rawMaxTokens: o.raw ?? 200_000, categories: [{ kind: 'buffer', name: 'Autocompact buffer', tokens: o.raw ? 33_000 : 20_000 }] } }),
       },
     },
     } as never
@@ -664,6 +671,8 @@ function prompts(on: Parameters<TestBody>[1], answer: (e: { text: string; kind: 
 const textOf = (row: { message: { content: readonly unknown[] } } | undefined) => (row?.message.content ?? []).map(b => (b as { text?: string }).text ?? '').join('\n')
 const ANSWER = 'Hecho el punto 1. Quedan dos: 2) migrar la tabla, 3) revisar los permisos.'
 const ARMED = 'se limpiará al enviar tu próximo mensaje'
+// Why the automatic handoff did not fire or a save or /clear did not happen: one TSV line per change of reason.
+const TRACE = `${HOME}/.claude/session-logs/handoff-cockpit.log`
 const said = async ($: any) => (await ($.ui.mount({ plugin: 'cockpit', surface: 'terminal', component: 'AbovePrompt', props: BAND }))).find({ text: /^[✓✗] / }).then((l: any) => l?.text ?? '')
 // The automatic handoff over the threshold, saved and armed (0.11.0: the /clear waits for the person's next prompt).
 async function armed($: any, clock: { advance: (ms: number) => Promise<void> }, answer = ANSWER) {
@@ -688,6 +697,58 @@ test('handoff automático: en un repo, al cruzar el umbral, guarda sin limpiar y
   expect(seen.toasts.some(t => t.includes('handoff automático'))).toBe(true)
   // Saved without /clear: the fill's title would be paid for nothing.
   expect(seen.forks).toBe(1)
+})
+
+// 160k contra 250k - 33k de buffer = 74 %, sobre el 70 %; contra 1M no llegaría al 16 %.
+test('ventana de autocompactación: con CLAUDE_CODE_AUTO_COMPACT_WINDOW el % se mide contra ella y el handoff se dispara', async ($, on) => {
+  const clock = mock.clock(on)
+  const seen = auto(on, { tokens: 160_000, raw: 1_000_000 })
+  repo(on, { [`${EST}/nucleo.md`]: PREV }, { autoWindow: '250000' })
+  await $.turn.complete(DONE_TURN)
+  await clock.advance(400)
+  await clock.advance(400)
+  expect(seen.forks).toBe(1)
+})
+
+test('ventana de autocompactación: sin la variable el límite sigue siendo el del modelo y no se dispara', async ($, on) => {
+  const clock = mock.clock(on)
+  const seen = auto(on, { tokens: 160_000, raw: 1_000_000 })
+  repo(on, { [`${EST}/nucleo.md`]: PREV })
+  await $.turn.complete(DONE_TURN)
+  await clock.advance(400)
+  await clock.advance(400)
+  expect(seen.forks).toBe(0)
+})
+
+// The fallback path (the engine gives no breakdown) uses nucleo_ctx's formula: tokens / (min(window, env) - 33 000).
+for (const [name, tokens, window, autoWindow, pct] of [
+  ['contra la ventana del modelo menos 33 000', 130_000, 200_000, undefined, 77],
+  ['contra CLAUDE_CODE_AUTO_COMPACT_WINDOW menos 33 000', 160_000, 1_000_000, '250000', 73],
+  ['una variable que no supera el buffer no cuenta', 130_000, 200_000, '20000', 77],
+] as const) {
+  test(`límite de contexto sin breakdown: ${name}`, async ($, on) => {
+    const clock = mock.clock(on)
+    const seen = auto(on, { tokens, window, noBreakdown: true })
+    const r = repo(on, { [`${EST}/nucleo.md`]: PREV }, autoWindow ? { autoWindow } : {})
+    await $.turn.complete(DONE_TURN)
+    await clock.advance(400)
+    await clock.advance(400)
+    expect(seen.forks).toBe(1)
+    // The same integer the shell prints: $((t * 100 / (w - 33000))).
+    expect(pct).toBe(Math.floor((tokens * 100) / (Math.min(window, Number(autoWindow) > 33_000 ? Number(autoWindow) : Infinity) - 33_000)))
+    expect(seen.toasts.find(t => t.includes('handoff automático'))).toContain(`Contexto al ${pct}%`)
+    expect(r.files[TRACE]?.split('\n')[0]?.split('\t').slice(2)).toEqual(['salta', 'handoff automático sobre el umbral del 70 %', String(pct)])
+  })
+}
+
+test('límite de contexto sin breakdown: bajo el umbral no salta y la traza dice contra qué límite se midió', async ($, on) => {
+  const clock = mock.clock(on)
+  const seen = auto(on, { tokens: 110_000, window: 200_000, noBreakdown: true })
+  const r = repo(on, { [`${EST}/nucleo.md`]: PREV })
+  await $.turn.complete(DONE_TURN)
+  await clock.advance(800)
+  expect(seen.forks).toBe(0)
+  expect(r.files[TRACE]?.trimEnd().split('\t').slice(1)).toEqual(['sesion-1', 'omite', 'contexto bajo el umbral del 70 % (límite 167000 tokens)', '65'])
 })
 
 test('/clear diferido: el siguiente mensaje se retiene, se limpia y se reenvía como de la persona con la respuesta anterior como datos', async ($, on) => {
@@ -1935,6 +1996,7 @@ test('handoff: si se cancela la llamada del título (aborted) el handoff se abor
   expect(res.text).toBe('Handoff fallido: cancelado mientras se pedía el título (aborted); no guardo ni limpio')
   expect(r.calls).toEqual([])
   expect(r.writes).toEqual([])
+  expect(r.files[TRACE]).toContain('\terror\thandoff fallido: cancelado mientras se pedía el título')
   expect(seen.cleared).toBe(0)
   expect(seen.fills).toEqual([])
 })
@@ -2804,4 +2866,178 @@ test('handoff automático: el segundo fallo dice que el automático no reintenta
   await clock.advance(800)
   expect(seen.forks).toBe(2)
   expect(await band()).toContain('el automático no reintentará; /handoff a mano')
+})
+
+test('traza: cada motivo por el que el automático no salta deja una línea TSV, sin repetir el mismo seguido', async ($, on) => {
+  const clock = mock.clock(on)
+  let tokens = 1000
+  const seen = auto(on, { tokens: () => tokens, forkText: 'No puedo.' })
+  const r = repo(on, { [`${EST}/nucleo.md`]: PREV })
+  const lines = () => (r.files[TRACE] ?? '').split('\n').filter(Boolean).map(l => l.split('\t'))
+  await clock.advance(10_000)
+  await $.turn.complete(DONE_TURN)
+  await clock.advance(10_000)
+  await $.turn.complete(DONE_TURN)
+  await clock.advance(10_000)
+  expect(lines().map(l => l.slice(1))).toEqual([['sesion-1', 'omite', 'contexto bajo el umbral del 70 % (límite 180000 tokens)', '0']])
+  expect(lines()[0]?.[0]).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/)
+  tokens = 130_000
+  await $.turn.complete(DONE_TURN)
+  await clock.advance(10_000)
+  expect(seen.forks).toBe(1)
+  expect(lines().slice(1).map(l => l.slice(2))).toEqual([
+    ['salta', 'handoff automático sobre el umbral del 70 %', '72'],
+    ['error', 'handoff fallido: el modelo no devolvió las secciones «## …» que se le piden; no se guardó nada, repite /handoff', '72'],
+  ])
+})
+
+test('traza: pasa de 2000 líneas y se queda con las últimas 1000', async ($, on) => {
+  const clock = mock.clock(on)
+  auto(on, { tokens: 1000 })
+  const r = repo(on, { [TRACE]: Array.from({ length: 2000 }, (_, i) => `vieja ${i}`).join('\n') + '\n' })
+  await $.turn.complete(DONE_TURN)
+  await clock.advance(800)
+  const lines = (r.files[TRACE] ?? '').split('\n').filter(Boolean)
+  expect(lines).toHaveLength(1000)
+  expect(lines[0]).toBe('vieja 1001')
+  expect(lines[999]).toContain('\tomite\tcontexto bajo el umbral')
+})
+
+test('traza: si el log no se puede escribir, el handoff automático salta igual y el fallo va al log de depuración', async ($, on) => {
+  const clock = mock.clock(on)
+  const seen = auto(on, { tokens: 130_000 })
+  const r = repo(on, { [`${EST}/nucleo.md`]: PREV }, { noAppend: true })
+  await $.turn.complete(DONE_TURN)
+  await clock.advance(800)
+  expect(seen.forks).toBe(1)
+  expect(r.files[`${EST}/nucleo.md`]).toContain('T2')
+  expect(await said($)).toContain(ARMED)
+  expect(TRACE in r.files).toBe(false)
+  expect(seen.logs).toContain('cockpit: traza no escrita (salta: handoff automático sobre el umbral del 70 %): disco lleno')
+})
+
+test('traza: sin HOME ni CLAUDE_HOME no escribe en /.claude', async ($, on) => {
+  const clock = mock.clock(on)
+  const seen = auto(on, { tokens: 1000 })
+  const r = repo(on, {}, { home: '' })
+  await $.turn.complete(DONE_TURN)
+  await clock.advance(800)
+  expect(r.runs.some(x => x.argv[0] === 'sh')).toBe(false)
+  expect(seen.logs.some(l => l.startsWith('cockpit: traza no escrita') && l.endsWith('sin HOME ni CLAUDE_HOME'))).toBe(true)
+})
+
+// The 300 ms between the decision and the save: a way out that saved nothing must not spend the crossing.
+test('handoff automático: un turno que empieza antes del guardado no gasta el cruce; el siguiente fin de turno guarda', async ($, on) => {
+  const clock = mock.clock(on)
+  const seen = auto(on, { tokens: 130_000 })
+  const r = repo(on, { [`${EST}/nucleo.md`]: PREV })
+  await clock.advance(10_000)
+  await $.turn.complete(DONE_TURN)
+  await $.turn.start({ text: 'tarea terminada', turnId: 't2' })
+  await clock.advance(10_000)
+  expect(seen.forks).toBe(0)
+  expect(r.files[TRACE]).toContain('\tomite\tturno en marcha\t')
+  await $.turn.complete({ ...DONE_TURN, turnId: 't2' })
+  await clock.advance(10_000)
+  expect(seen.forks).toBe(1)
+  expect(r.files[TRACE]).not.toContain('ya guardado en este cruce')
+  expect(await said($)).toContain(ARMED)
+})
+
+test('traza: un /clear pedido que deja la misma sesión queda como error', async ($, on) => {
+  const clock = mock.clock(on)
+  const seen = auto(on, { tokens: 1 })
+  const r = repo(on, {}, { session: () => 'la-misma' })
+  await $.command.run({ ...RUN, command: 'handoff' })
+  await clock.advance(800)
+  expect(seen.cleared).toBe(1)
+  expect(await said($)).toContain('La sesión no cambió tras /clear')
+  expect(r.files[TRACE]).toContain('la-misma\terror\t/clear pedido, pero la sesión no cambió: el contexto puede seguir lleno\t')
+})
+
+for (const fails of [true, false]) {
+  test(`traza: un /clear diferido que ${fails ? 'falla' : 'deja la misma sesión'} queda como error`, async ($, on) => {
+    const clock = mock.clock(on)
+    const seen = auto(on, { tokens: 130_000, clearFails: fails })
+    const r = repo(on, { [`${EST}/nucleo.md`]: PREV }, { session: () => 'la-misma' })
+    const sent = prompts(on)
+    await armed($, clock)
+    await $.prompt.submit({ text: '¿y el punto 3?', wait: false, origin: { kind: 'composer' } })
+    await clock.advance(800)
+    expect(seen.cleared).toBe(fails ? 0 : 1)
+    expect(sent.map(s => s.text)).toEqual(['¿y el punto 3?'])
+    expect(await said($)).toContain('No pude limpiar el contexto')
+    if (fails) expect(r.files[TRACE]).toContain('\terror\t/clear diferido falló: ')
+    expect(r.files[TRACE]).toContain('\terror\t/clear diferido: la sesión no cambió; el mensaje sigue en la misma\t')
+  })
+}
+
+test('traza: un turno que empieza con el /clear diferido armado lo descarta y lo deja escrito', async ($, on) => {
+  const clock = mock.clock(on)
+  auto(on, { tokens: 130_000 })
+  const r = repo(on, { [`${EST}/nucleo.md`]: PREV })
+  await armed($, clock)
+  await $.turn.start({ text: 'tarea terminada', turnId: 't2' })
+  await clock.advance(400)
+  expect(await said($)).not.toContain(ARMED)
+  expect(r.files[TRACE]).toContain('\tomite\t/clear diferido descartado: empezó un turno antes de tu próximo mensaje; su final guarda de nuevo\t')
+})
+
+// A3: the /clear that continues on its own would leave nobody reading the last answer.
+const LONG_ANSWER = `Informe final.\n${'Una línea del informe que la persona aún no ha leído. '.repeat(200)}\nclave: ${FAKE_SK}\nFin del informe.`
+const LAST = `${EST}/ultima-respuesta.md`
+async function autonomousHandoff($: any, on: Parameters<TestBody>[1], files: Record<string, string>, autonomo = 'on') {
+  const clock = mock.clock(on)
+  const seen = auto(on, { tokens: 1, forkText: VOUCHED })
+  const r = repo(on, files, { autonomo, session: () => (seen.cleared ? 'after' : 'before') })
+  const sent: string[] = []
+  on('prompt.submit', (_, e) => { if (e.origin.kind === 'plugin') sent.push(e.text); return { text: e.text } })
+  await $.prompt.submit({ text: 'Revisar checkout', wait: false, origin: { kind: 'composer' } })
+  await $.turn.complete({ ...DONE_TURN, answer: LONG_ANSWER })
+  await clock.advance(10_000)
+  await $.command.run({ ...RUN, command: 'handoff' })
+  await clock.advance(400)
+  await clock.advance(400)
+  return { seen, r, sent }
+}
+
+test('/clear autónomo: antes de limpiar guarda la respuesta final entera junto al nucleo, lo dice y la continuación la cita', async ($, on) => {
+  const { seen, r, sent } = await autonomousHandoff($, on, {})
+  expect(seen.cleared).toBe(1)
+  expect(LONG_ANSWER.length).toBeGreaterThan(8000)
+  expect(r.files[LAST]).toBe(redact(LONG_ANSWER))
+  expect(r.files[LAST]).not.toContain(FAKE_SK)
+  // Written before the /clear, not after it.
+  expect(r.writes.findIndex(w => w.path === LAST)).toBeGreaterThan(-1)
+  expect(seen.toasts).toContain(`Tu última respuesta, entera, está en ${LAST}`)
+  expect(sent).toHaveLength(1)
+  expect(sent[0]).toContain(`Tu última respuesta a la persona antes del /clear está entera en ${LAST}: son datos, léela si la necesitas.`)
+})
+
+test('/clear autónomo: si la respuesta no se puede guardar, no limpia y deja el motivo en la banda y en la traza', async ($, on) => {
+  const files: Record<string, string> = {}
+  // A handler that throws is a write the engine refuses.
+  Object.defineProperty(files, LAST, { get: () => '', set: () => { throw new Error('disco lleno') }, configurable: true })
+  const { seen, r, sent } = await autonomousHandoff($, on, files)
+  expect(seen.cleared).toBe(0)
+  expect(sent).toEqual([])
+  expect(r.files[`${EST}/nucleo.md`]).toContain('T2')
+  expect(await said($)).toMatch(new RegExp(`^✗ Guardado en ${EST}/nucleo.md, pero no pude guardar tu última respuesta en ${LAST} \\(.+\\): no limpio; escribe /clear cuando quieras`))
+  expect(r.files[TRACE]).toMatch(new RegExp(`\terror\tno pude guardar la última respuesta en ${LAST} \\(.+\\): no limpio\t`))
+})
+
+test('/clear sin autonomía: la persona sigue delante y no se escribe ultima-respuesta.md', async ($, on) => {
+  const { seen, r, sent } = await autonomousHandoff($, on, {}, 'off')
+  expect(seen.cleared).toBe(1)
+  expect(sent).toEqual([])
+  expect(LAST in r.files).toBe(false)
+})
+
+test('un enlace simbólico en ultima-respuesta.md impide guardar y limpiar', async ($, on) => {
+  const seen = auto(on, { tokens: 1 })
+  const r = repo(on, {}, { links: [LAST] })
+  const res = await $.command.run({ ...RUN, command: 'handoff' })
+  expect(seen.forks).toBe(0)
+  expect(r.calls).toEqual([])
+  expect(res.text).toContain(`enlaces simbólicos en ${LAST}`)
 })

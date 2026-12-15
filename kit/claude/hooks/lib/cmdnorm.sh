@@ -59,6 +59,27 @@ function push(body) { qn++; queue[qn] = body }
 # separador, un prefijo, una opcion desconocida, un destino de escritura) deja nosimple=1 y manda la base. Escribir un texto a un
 # fichero no se prueba como dato: el fichero lo lee despues un agente, make, git o un shell (cuatro rondas de revision lo rompieron).
 function devnull(t) { return (t == "/dev/null" || t == "/dev/stdout" || t == "/dev/stderr") }
+# Fichero de prosa que un heredoc puede escribir sin que su cuerpo deje de ser dato: ruta RELATIVA (sin ~, $, comillas ni `..`) y
+# sin componentes ocultos (.claude, .git, .env), con extension .md o .txt. Nada que el shell ejecute despues.
+function docfile(t) { return (t !~ /(^|\/)CMakeLists[.]txt$/ && t ~ /^[A-Za-z0-9_][A-Za-z0-9_.-]*(\/[A-Za-z0-9_][A-Za-z0-9_.-]*)*\.(md|txt)$/) }
+# Heredoc a documento, LISTA BLANCA (la lista negra de grafias la rompieron dos revisiones): la orden ENTERA es una cabecera
+# `cat > DOC <<\047D\047`, `cat <<\047D\047 > DOC` o `tee [-a] DOC <<\047D\047` (tambien `>>`, `<<-` y comillas dobles), con el delimitador
+# entrecomillado entero y en [A-Za-z0-9_] (el cuerpo no se expande), sin otra palabra, comilla, `$` ni barra en la cabecera, el cuerpo, y
+# una ultima linea que es el delimitador (la primera que lo es) sin nada detras. Lo demas se juzga como antes de la exencion.
+function docheredoc(s,   p, h, d, f, dash, n, i, t, L) {
+  p = index(s, "\n"); if (!p) return 0
+  h = substr(s, 1, p - 1)
+  if (h !~ /^(cat +>>? *[A-Za-z0-9_.\/-]+ +<<-?(\047[A-Za-z0-9_]+\047|"[A-Za-z0-9_]+")|cat +<<-?(\047[A-Za-z0-9_]+\047|"[A-Za-z0-9_]+") +>>? *[A-Za-z0-9_.\/-]+|tee +(-a +)?[A-Za-z0-9_.\/][A-Za-z0-9_.\/-]* +<<-?(\047[A-Za-z0-9_]+\047|"[A-Za-z0-9_]+"))$/) return 0
+  d = h; sub(/^.*<<-?[\047"]/, "", d); sub(/[\047"].*$/, "", d)
+  dash = (h ~ /<<-/)
+  f = h; sub(/ *<<-?[\047"][A-Za-z0-9_]+[\047"] */, " ", f); sub(/^(cat|tee) +(-a +)?(>>? *)?/, "", f); sub(/ +$/, "", f)
+  if (!docfile(f)) return 0
+  n = split(substr(s, p + 1), L, "\n")
+  for (i = 1; i <= n; i++) { t = L[i]; if (dash) sub(/^\t+/, "", t); if (t == d) break }
+  if (i > n) return 0
+  for (i++; i <= n; i++) if (L[i] != "") return 0
+  return 1
+}
 # Opcion (token que empieza por -) de la lista cerrada de inocuas de la orden b: una opcion que ejecuta (--pre, --pager, -O, -P de
 # man, --hostname-bin), que escribe (-o, --output) o desconocida no esta.
 function optok(b, t,   nm, i, l) {
@@ -86,8 +107,10 @@ function catdoc(b,   d, r, p, t) {
 }
 
 # Palabra delimitadora de un heredoc que empieza en p (tras `<<`): deja HDQ (entrecomillada o con barra) y HDEND (indice tras ella).
-function hdword(s, p,   n, q, w, ch) {
-  n = length(s); w = ""; HDQ = 0
+# Una palabra con comillas a trozos o una barra en medio (`\047E\047OF`, `E"O"F`, `E\OF`) la une bash (EOF) y aqui no se calcula: devuelve
+# "" y el cuerpo se analiza como ordenes (con otro delimitador, lo que sigue al EOF real se ejecutaba y aqui pasaba por cuerpo).
+function hdword(s, p,   n, q, w, ch, bad) {
+  n = length(s); w = ""; HDQ = 0; bad = 0
   if (substr(s, p, 1) == "-") p++
   while (substr(s, p, 1) == " " || substr(s, p, 1) == "\t") p++
   ch = substr(s, p, 1)
@@ -95,16 +118,18 @@ function hdword(s, p,   n, q, w, ch) {
     HDQ = 1; q = ch; p++
     while (p <= n && substr(s, p, 1) != q) { w = w substr(s, p, 1); p++ }
     p++
+    if (p <= n && substr(s, p, 1) !~ /[ \t\n;|&<>()]/) bad = 1
   } else {
     if (ch == "\\") { HDQ = 1; p++ }
     while (p <= n) {
       ch = substr(s, p, 1)
       if (ch == " " || ch == "\t" || ch == "\n" || ch == ";" || ch == "|" || ch == "&" || ch == "<" || ch == ">" || ch == "(" || ch == ")") break
+      if (ch == "\\" || ch == "\047" || ch == "\"") bad = 1
       w = w ch; p++
     }
   }
   HDEND = p
-  return w
+  return bad ? "" : w
 }
 
 # Indice del `)` que cierra un `$(` cuyo cuerpo empieza en i (n+1 si no cierra: el resto es el cuerpo). Respeta comillas,
@@ -226,7 +251,7 @@ function render(k, b, mode,   j, sj, t, out, drop, subc, keepnext, gh) {
   return out
 }
 
-function emit(   k, w, b, o, g, line, j, kd, pre, a, ok, psh, shl, sp, rw) {
+function emit(   k, w, b, o, g, line, j, kd, pre, a, ok, psh, shl, sp, rw, wns, doc) {
   k = 1
   while (k <= nt) {
     w = toks[k]; b = base(w)
@@ -245,29 +270,33 @@ function emit(   k, w, b, o, g, line, j, kd, pre, a, ok, psh, shl, sp, rw) {
     break
   }
   if (k > 1) nosimple = 1
-  wf = 0
+  wf = 0; wns = 0
   for (j = 1; j <= nt; j++) {
     a = toks[j]
     if (a ~ /^[0-9&]*>>?[|]?/) {
       o = a; sub(/^[0-9&]*>>?[|]?/, "", o)
       if (o == "" && j < nt) o = toks[j + 1]
-      if (o !~ /^&[0-9-]*$/ && !devnull(o)) { nosimple = 1; wf = 1 }
+      if (o !~ /^&[0-9-]*$/ && !devnull(o)) { wns = 1; wf = 1 }
     }
     if (tokr[j] && a !~ /^[0-9&]*>/) {
       o = a; sub(/^[^>]*>>?[|]?/, "", o)
-      if (o !~ /^&[0-9-]*$/ && !devnull(o)) { nosimple = 1; wf = 1 }
+      if (o !~ /^&[0-9-]*$/ && !devnull(o)) { wns = 1; wf = 1 }
     }
   }
   if (k <= nt) {
     b = base(toks[k])
     if ((b in lett) && b != "git") for (j = k + 1; j <= nt; j++) { if (toks[j] == "--" || ((b == "echo" || b == "printf") && toks[j] !~ /^-/)) break; if (toks[j] ~ /^-./ && !optok(b, toks[j])) nosimple = 1 }
-    if (b == "tee") for (j = k + 1; j <= nt; j++) if (toks[j] !~ /^-/ && !devnull(toks[j])) { nosimple = 1; wf = 1 }
+    if (b == "tee") for (j = k + 1; j <= nt; j++) if (toks[j] !~ /^-/ && !devnull(toks[j])) { wns = 1; wf = 1 }
     if (b == "cd" || b == "pushd" || b == "popd") nosimple = 1
   }
   kd = (forceS || subdepth > 0 || btick) ? "S" : "P"
   for (j = 1; j <= nt; j++) gsub(/\n/, " ", toks[j])
+  # La escritura de un heredoc a documento (docheredoc: la orden entera, que es este unico segmento) no abre el contexto.
+  doc = (isdoc && nseg == 0 && kd == "P")
+  if (wns && !doc) nosimple = 1
   nseg++
   segwf[nseg] = wf
+  segdoc[nseg] = doc
   sepn[nseg] = pend; pend = ""
   # Un receptor de pipe solo cierra el contexto si es un consumidor de texto de la lista cerrada (`| less`, `| gh api`, `| git var` no).
   if (k <= nt && sepn[nseg] ~ /[|]/ && (!(b in lett) || (b == "git" && !(toks[k + 1] in dispsub)))) nosimple = 1
@@ -347,7 +376,7 @@ function heredocs(s, i, n,   h, o, m, body, rest, p, e, w, isdata, bs, lt, L) {
     isdata = 1
     if (!(o <= nseg && (segcmd[o] in inert))) isdata = 0
     if (o <= nseg && segshell[o]) isdata = 0
-    if (o <= nseg && segwf[o]) isdata = 0
+    if (o <= nseg && segwf[o] && !segdoc[o]) isdata = 0
     for (m = o + 1; m <= nseg; m++) if (segpsh[m] || segwf[m]) isdata = 0
     if (!isdata) return i
     nhb++; hdb[nhb] = body; hdo2[nhb] = o
@@ -359,7 +388,7 @@ function heredocs(s, i, n,   h, o, m, body, rest, p, e, w, isdata, bs, lt, L) {
 }
 
 function parse(s, ismain,   n, i, j, k, rest, c, d, nx, q, start, closed, pv, e, w) {
-  txt = ""; nt = 0; tok = ""; have = 0; rd = 0; dl = -9; ansic = 0; openq = 0; hdn = 0; subdepth = 0; btick = 0
+  txt = ""; nt = 0; tok = ""; have = 0; rd = 0; dl = -9; ansic = 0; openq = 0; hdn = 0; subdepth = 0; btick = 0; noheredoc = 0
   pend = ismain ? "" : ";"
   forceS = !ismain
   n = length(s); i = 1
@@ -375,6 +404,7 @@ function parse(s, ismain,   n, i, j, k, rest, c, d, nx, q, start, closed, pv, e,
     if (c == "$") {
       for (k = i + 1; substr(s, k, 2) == "\\\n"; k += 2) ;
       nx = substr(s, k, 1)
+      if (nx == "{" || nx == "[") noheredoc = 1
       # `$$` es el PID: la segunda `$` ya no abre una forma $-comilla (bash la lee como comilla simple normal).
       if (dl == i - 1) { dl = -9; tok = tok c; have = 1; txt = txt c; i++; continue }
       if ((nx == "\047" || nx == "\"") && !(k in skip)) {
@@ -426,7 +456,9 @@ function parse(s, ismain,   n, i, j, k, rest, c, d, nx, q, start, closed, pv, e,
     if (c == " " || c == "\t") { endtok(); txt = txt c; i++; continue }
     if (c == "<" && substr(s, i + 1, 1) == "<" && substr(s, i + 2, 1) != "<" && substr(s, i - 1, 1) != "<") {
       w = hdword(s, i + 2)
-      if (w != "") { hdn++; hdw[hdn] = w; hdq[hdn] = HDQ; hddash[hdn] = (substr(s, i + 2, 1) == "-"); hdo[hdn] = nseg + 1 }
+      # Dentro de `${ }`, `$[ ]` o `(( ))` un `<<` no abre heredoc en bash: las lineas siguientes son ordenes, no cuerpo.
+      # shortcut: tras la primera `${`, `$[` o `((` ningun heredoc de este texto es dato (no se cuenta el cierre), mejorar si el registro de decisiones lo acusa.
+      if (w != "" && !noheredoc) { hdn++; hdw[hdn] = w; hdq[hdn] = HDQ; hddash[hdn] = (substr(s, i + 2, 1) == "-"); hdo[hdn] = nseg + 1 }
     }
     if (c == "\n") {
       endtok(); endseg(); txt = txt c; i++
@@ -437,6 +469,7 @@ function parse(s, ismain,   n, i, j, k, rest, c, d, nx, q, start, closed, pv, e,
     if (c == ";" || c == "|" || c == "(" || c == ")" || c == "`") {
       pv = (c == "(" && tok ~ /^[0-9]*[<>]$/)
       endseg(); txt = txt c; i++
+      if (c == "(" && substr(s, i, 1) == "(") noheredoc = 1
       if (c == "(") subdepth++
       if (c == ")" && subdepth > 0) subdepth--
       if (c == "`") btick = !btick
@@ -467,7 +500,7 @@ function run(s, ismain,   t, b0, q0, n0) {
   if (openq) {
     nseg = b0; qn = q0
     if (ismain) { txt = s; unparsed = 1 }
-    else { nseg++; sepn[nseg] = ";"; exA[nseg] = s; exB[nseg] = s; segline[nseg] = ""; segcmd[nseg] = ""; segshell[nseg] = 0; segpsh[nseg] = 0 }
+    else { nseg++; sepn[nseg] = ";"; exA[nseg] = s; exB[nseg] = s; segline[nseg] = ""; segcmd[nseg] = ""; segshell[nseg] = 0; segpsh[nseg] = 0; segdoc[nseg] = 0 }
   }
   if (ismain) { maintxt = txt; mainlast = nseg; maintail = pend; gsub(/;/, "", maintail) }
 }
@@ -510,6 +543,7 @@ function drain() { while (qi < qn && qi < 200 && !unparsed) { qi++; run(queue[qi
 END {
   sub(/\001$/, "", src)
   nseg = 0; qn = 0; qi = 0; unparsed = 0; nhb = 0; hp = 1
+  isdoc = (!rawctl && docheredoc(src))
   run(src, 1)
   drain()
   # Los cuerpos de heredoc dados por dato se confirman ahora que se ve la orden entera: si despues viene algo que no es inocuo
@@ -583,15 +617,20 @@ cmdn_oversize() {
 }
 
 cmdn_parse() {
-  local out rest
+  local out rest rawctl=0 raw=${1//[$'\t\n']/}
   CMDN_SEGS=(); CMDN_CWD=""; CMDN_EXEC=""; CMDN_EXSEG=""; CMDN_EXW=""; CMDN_PSH=1; CMDN_SIMPLE=0
+  # Un byte de control (salvo tabulador y salto de linea) quita la exencion del heredoc a documento. Se mira el texto CRUDO: la
+  # limpieza de abajo cambia \034-\037 por espacios y el delimitador `E\037F` cerraria en otra linea que en bash.
+  [[ $raw == *[[:cntrl:]]* ]] && rawctl=1
+  # Tambien la quita un destino que en disco no es lo que dice el texto (enlace a .git/hooks o a ~/.bashrc): rawctl = sin exencion.
+  (( rawctl )) || cmdn_doc_real "${1%%$'\n'*}" || rawctl=1
   # Los cuatro bytes de control con los que el parser separa sus salidas (\034-\037) no pueden ir en el comando: un \036 propio
   # desplazaria texto, EXEC y segmentos. Bash no los trata como separador, asi que pasan a espacio.
   set -- "${1//[$'\034\035\036\037']/ }"
   # `${out%%…*}` y `${out#*…}` prueban cada longitud de prefijo: cuadráticos (64 KB ≈ 1,5 s de CPU,
   # el timeout del hook corre en abierto). `read` parte en el primer separador en una pasada.
   # Un here-string que no puede crear su temporal (disco lleno, /tmp de solo lectura) no lee nada: tambien es un fallo.
-  if ! out=$(awk "$CMDN_AWK" <<<"$1" 2>/dev/null) || [[ $out != *"$CMDN_RS"* ]] \
+  if ! out=$(awk -v rawctl="$rawctl" "$CMDN_AWK" <<<"$1" 2>/dev/null) || [[ $out != *"$CMDN_RS"* ]] \
     || ! { CMDN_SIMPLE=; IFS=$CMDN_RS read -r -d '' CMDN_TEXT CMDN_EXEC CMDN_PSH CMDN_SIMPLE CMDN_EXSEG CMDN_EXW rest <<<"$out"; [[ -n $CMDN_SIMPLE ]]; } \
     || ! mapfile -t CMDN_SEGS <<<"$rest"; then
     CMDN_SEGS=(); CMDN_PSH=1; CMDN_SIMPLE=0
@@ -688,6 +727,23 @@ cmdn_not_link() {
   r=$(realpath -m -- "$1/$2" 2>/dev/null) || return 1
   [[ $r == "${b%/}/$2" ]] || return 1
   CMDN_RM_RESOLVED=$r
+}
+
+# cmdn_doc_real "$cabecera": en una cabecera `cat`/`tee` con heredoc, cada palabra .md/.txt resuelve, con el disco como esta, donde dice
+# el texto y no es un enlace duro; si no, el cuerpo deja de ser dato (un `notas.md` que apunta a .git/hooks/pre-commit lo ejecutaria git).
+# Mira desde el .cwd del payload (el directorio del Bash de la sesion; los guards lo dejan en GUARDLOG_PAYLOAD) y, sin el, desde $PWD.
+cmdn_doc_real() {
+  local w d=$PWD c
+  local -a ws
+  [[ $1 =~ ^(cat|tee)\  && $1 == *'<<'* ]] || return 0
+  c=$(jq -r '.cwd // empty' <<<"${GUARDLOG_PAYLOAD:-}" 2>/dev/null) && [[ $c == /* ]] && d=$c
+  read -ra ws <<<"$1"
+  for w in "${ws[@]}"; do
+    w=${w#>>}; w=${w#>}
+    [[ $w == *.md || $w == *.txt ]] || continue
+    cmdn_not_link "$d" "$w" || return 1
+    [[ ! -e $d/$w || -z $(find "$d/$w" -maxdepth 0 -links +1 2>/dev/null) ]] || return 1
+  done
 }
 
 # cmdn_rm_proof "$operando": PRUEBA POSITIVA de que un operando de `rm -rf` parece un directorio de build (lista cerrada). Devuelve 0 y

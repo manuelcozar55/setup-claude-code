@@ -19,6 +19,8 @@ PATTERNS=(
   '-----BEGIN [A-Z ]*PRIVATE KEY'
   '/root/'
 )
+EMAIL_RE='[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
+HOME_RE='/home/[a-z][a-z0-9._-]*/'
 found=0
 report() { echo "LEAK: $1"; found=1; }
 
@@ -37,6 +39,15 @@ list_files() {
   fi
 }
 
+# Prefiltro: un solo grep con TODOS los patrones del bucle descarta los ficheros que no casan con ninguno; el
+# detalle de cada candidato y su salida no cambian. Por fichero eran ~11 procesos (4 s sobre el kit), y doctor.sh
+# lo corre en cada install.sh: medio make test se iba aqui. Un patrón nuevo del bucle tiene que entrar aquí también.
+candidatos() {
+  local args=() p
+  for p in "${PATTERNS[@]}" "$EMAIL_RE" "$HOME_RE"; do args+=(-e "$p"); done
+  list_files | xargs -0 -r grep -lIsE --null "${args[@]}" -- || true
+}
+
 while IFS= read -r -d '' f; do
   [ -f "$f" ] || continue
   base="$(basename "$f")"
@@ -44,15 +55,15 @@ while IFS= read -r -d '' f; do
   [ "$base" = "$SELF" ] && continue
   [ "$base" = "test_scan_secrets.sh" ] && continue
   for p in "${PATTERNS[@]}"; do
-    if grep -InE "$p" "$f" >/dev/null 2>&1; then
-      report "patrón /$p/ en $f"; grep -InE "$p" "$f" | head -2 || true
+    if grep -InE -e "$p" "$f" >/dev/null 2>&1; then
+      report "patrón /$p/ en $f"; grep -InE -e "$p" "$f" | head -2 || true
     fi
   done
   # Emails que no sean de ejemplo/noreply = PII.
-  if grep -InoE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' "$f" 2>/dev/null \
+  if grep -InoE "$EMAIL_RE" "$f" 2>/dev/null \
        | grep -viE '@example\.(com|org)|noreply@|you@example|manuelcozar55@gmail\.com' >/dev/null 2>&1; then
     report "email real en $f"
-    grep -InoE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' "$f" \
+    grep -InoE "$EMAIL_RE" "$f" \
       | grep -viE '@example\.(com|org)|noreply@|you@example|manuelcozar55@gmail\.com' | head -2 || true
   fi
   # Ruta del home de una persona concreta. No entra en PATTERNS porque necesita excluir
@@ -60,13 +71,13 @@ while IFS= read -r -d '' f; do
   # este kit vendoriza sentinel, y la copia de origen habia sustituido /root/ por el home
   # literal de un usuario al cambiar de maquina -- incluida la PLANTILLA de allowlist, que
   # es el peor sitio posible. Que no llegara al repo publico fue disciplina, no sensor.
-  if grep -InoE '/home/[a-z][a-z0-9._-]*/' "$f" 2>/dev/null \
+  if grep -InoE "$HOME_RE" "$f" 2>/dev/null \
        | grep -viE '/home/(ciuser|user|usuario|youruser|tu-usuario|tuusuario)/' >/dev/null 2>&1; then
     report "ruta del home de un usuario concreto en $f (usa \$HOME o ~)"
-    grep -InoE '/home/[a-z][a-z0-9._-]*/' "$f" \
+    grep -InoE "$HOME_RE" "$f" \
       | grep -viE '/home/(ciuser|user|usuario|youruser|tu-usuario|tuusuario)/' | head -2 || true
   fi
-done < <(list_files)
+done < <(candidatos)
 
 if [ "$found" -ne 0 ]; then echo "FAIL: secretos/PII detectados en $TARGET"; exit 1; fi
 echo "PASS: sin secretos/PII en $TARGET"

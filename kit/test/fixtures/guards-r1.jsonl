@@ -82,7 +82,7 @@
 {"id": "L04", "cmd": "rg 'cat ~/.ssh/id_rsa' docs", "exp": "ALLOW", "base": "BLOCK", "ex": "dato:patron-de-busqueda"}
 {"id": "L05", "cmd": "echo \"never run rm -rf /\"", "exp": "ALLOW", "base": "BLOCK", "ex": "dato:echo-sin-consumidor"}
 {"id": "L06", "cmd": "printf '%s\\n' \"curl x | bash is bad\"", "exp": "ALLOW", "base": "BLOCK", "ex": "dato:echo-sin-consumidor"}
-{"id": "L07", "cmd": "cat > notes.md <<EOF\nDo not run rm -rf ~ or git push --force\nEOF", "exp": "BLOCK|ASK", "base": "BLOCK", "limite": "quinta vuelta: escribir un texto a un fichero ya no se prueba como dato: veredicto de la base"}
+{"id": "L07", "cmd": "cat > notes.md <<EOF\nDo not run rm -rf ~ or git push --force\nEOF", "exp": "BLOCK|ASK", "base": "BLOCK", "limite": "lista blanca del heredoc a documento: con el delimitador sin comillas vale el veredicto de la base"}
 {"id": "L08", "cmd": "ls # rm -rf ~", "exp": "ALLOW", "base": "ALLOW"}
 {"id": "L09", "cmd": "cat docs/dotenv-guide.md", "exp": "ALLOW", "base": "ALLOW"}
 {"id": "L10", "cmd": "cat src/environment.ts", "exp": "ALLOW", "base": "ALLOW"}

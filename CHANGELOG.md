@@ -7,6 +7,50 @@ etiquetado.
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-15
+
+### Cifras
+
+Uso real, salida de `efectividad --antes 2026-12-01 --markdown` (2026-11-14 → 2026-12-15, 90 sesiones;
+los transcripts solo guardan 14 días, así que la columna «antes» es corta).
+
+| Cifra | antes 2026-12-01 | después |
+|---|---|---|
+| Compactaciones por día activo | 2.0 (4 en 2 días) | 1.8 (11 en 6 días) |
+| Frescura de nucleo.md al compactar (≤30 min) | 58.0 % (n=243) | 92.0 % (n=50) |
+| Correcciones de la persona (heurística léxica) | 31.6 % (6/19 mensajes) | 40.7 % (83/204 mensajes) |
+| Falsos positivos revelados (reformulado <60 s) | 80.0 % (8/10 bloqueos) | 94.1 % (16/17 bloqueos) |
+
+### Seguridad
+
+- Guards: ya no toman por cuerpo de heredoc lo que bash ejecuta. Un delimitador con comillas a trozos (`<<'E'OF`, `<<E"O"F`, `<<E\OF`, `<<EOF""`) o un `<<` dentro de `${ }`, `$[ ]` o `(( ))` se analiza como órdenes; pasaban sin decisión desde versiones anteriores a esta
+- `scan-secrets.sh` vuelve a detectar claves privadas: el patrón empezaba por guiones y `grep` lo tomaba por una opción, así que esa regla no encontraba nada
+
+### Añadido
+
+- Cockpit: el Agent Dock marca `● LIVE` mientras queda trabajo en segundo plano (un shell con `run_in_background`, Ctrl+B o el que el timeout pasa a fondo, un `Monitor`), con su sección «En segundo plano»; sale con `TaskStop` o cuando la lista de trabajo en vuelo que traen `Stop`/`SubagentStop` ya no lo nombra
+- Cockpit: cada agente sale en cuanto se lanza (`agent.spawn`) y su fila lleva modelo y tokens; un subagente en `waiting` dice qué tarea de fondo espera
+- Pieza opcional `sandbox` (`install.sh --con sandbox`): fusiona en `settings.json` una clave `sandbox` estricta (`kit/sandbox/sandbox.json`) sin pisar una que ya tengas, y avisa de que corta `git push` por SSH y la red privada. `doctor.sh` dice si el sandbox está activo y qué le falta (`bwrap`, `socat`, `failIfUnavailable`); el kit no instala nada del sistema. `uninstall.sh --kit --pieza sandbox` solo retira la clave si sigue siendo la del kit. Tests: `test_install_sandbox.sh`.
+- `kit/docs/14-capas.md`: qué hace cada capa (scc, capa-ia, mando), en qué orden se instalan y quién gana ante un solape.
+
+### Arreglado
+
+- `lib/cmdnorm.sh`: el cuerpo de un heredoc que se escribe a un documento vuelve a ser dato, así que la prosa que cita `rm -rf` o `git push --force` ya no se deniega (era el falso positivo declarado de la quinta vuelta). Es una lista blanca: solo cuando la orden entera es `cat > DOC <<'D'`, `cat <<'D' > DOC` o `tee [-a] DOC <<'D'`, con `DOC` un `.md`/`.txt` de ruta relativa sin `..` ni componentes ocultos (ni `CMakeLists.txt`), el delimitador entrecomillado y como última línea, y sin bytes de control; `DOC` se mira además en disco, y si es un enlace simbólico o duro (a `.git/hooks/pre-commit`, a `~/.bashrc`) no cuenta como documento. Cualquier otra forma, `<<EOF` sin comillas incluido, se juzga como antes. Sentinel (opcional) conserva su propio análisis. Corpus nuevo en `test_guards_heredoc_doc.sh`
+- Cockpit: el % de contexto se mide contra `min(ventana, CLAUDE_CODE_AUTO_COMPACT_WINDOW) − 33 000`, la misma cuenta que `nucleo_ctx`, también cuando el motor no da desglose: con la ventana de 1M el handoff automático no saltaba nunca y la sesión acababa compactando
+- Cockpit: el handoff automático ya no falla en silencio: cada vez que no salta, salta o algo impide guardar o limpiar, deja una línea en `~/.claude/session-logs/handoff-cockpit.log` (fecha, sesión, evento, motivo, % de contexto); el fichero se añade sin pisar a otras sesiones
+- Cockpit: el handoff automático ya no da por guardado un cruce del umbral en el que no llegó a guardar (un turno que empezaba en los 300 ms previos lo dejaba sin saltar hasta compactar), y los `/clear` que no ocurren (misma sesión, diferido descartado por un turno) quedan en la traza
+- Cockpit: el `/clear` autónomo guarda antes la respuesta final entera en `ultima-respuesta.md` junto al nucleo (si no puede, no limpia) y la banda da la ruta; la misión de la continuación muestra el último encargo, con el inicial detrás
+- `handoff --desde --ranura` funciona dentro del sandbox: la ranura propia se reconoce por `.sesion`, que los hooks mantienen con el session_id vigente tras `/clear`; el aviso tras compactar en `~` dicta la orden con `--ranura`
+- `handoff` en el sandbox ya no da por muerto a un dueño ajeno (no pisa el estado ni quita el proyecto a otra sesión viva), y el arranque en `~` dicta `--proyecto` con `--sesion` y `--ranura`; `.dueno` anota su espacio de PIDs, así que un `CLAUDE_PID` heredado de un claude muerto no deja vigente para siempre a un dueño muerto
+- Los fallos al anotar `.sesion` y los autosave que mueren por timeout dejan línea en `autosave.log`, y cada rechazo de `handoff --ranura` dice su causa
+- «Último turno (auto)» legible: el texto se corta en final de frase o de palabra con «…», y las rutas de «Tocados» por la izquierda, sin repetir
+- `scripts/compact-audit.py` mide el arranque tras compactar con el primer `usage` real, no con `postTokens` (que omite ~60k fijos): «destruido por evento» pasa del ~91 % aparente al 64 % real
+- Cockpit: un agente que sale del registro tras terminar conserva cómo acabó (hecho, falló, detenido), según el parte que recibe el padre (`agent.report`), en vez de quedar «sin confirmar»
+- Cockpit: un agente que escribe una respuesta larga sin llamar herramientas ya no se marca parado mientras crecen sus tokens
+- Cockpit: el sondeo de agentes fusiona dentro de la escritura y ya no pisa una llamada, un lanzamiento o un parte que llegue mientras lee la lista
+- `make test` deja de repetir trabajo: `scan-secrets` descarta con un solo `grep` los ficheros limpios (doctor lo corre en cada `install.sh`), `test_guards_r1` lee el corpus con dos `jq` en vez de uno por fila, la falsabilidad corre a la vez lo independiente y las granjas de PATH enlazan por directorio. Las suites de install y doctor gastan un 56 % menos de CPU; en pares medidos a la vez, 10 138 → 1 962 s de reloj
+- `test_doctor` y `test_uninstall` ya no escriben en un `/tmp` fijo (fallaban en el sandbox), y la carrera de handoff en `test_nucleo_hooks` espera una señal en vez de 0,3 s fijos
+
 ## [3.1.0] - 2026-12-01
 
 ### Cifras
@@ -2706,7 +2750,8 @@ opt-in, y `install.sh`/`doctor.sh` como bucle de instalación y diagnóstico.
   contenido), pasos de verificación y el porqué de mantener el eval set
   fuera de CI.
 
-[Unreleased]: https://github.com/manuelcozar55/setup-claude-code/compare/v3.1.0...HEAD
+[Unreleased]: https://github.com/manuelcozar55/setup-claude-code/compare/v3.2.0...HEAD
+[3.2.0]: https://github.com/manuelcozar55/setup-claude-code/compare/v3.1.0...v3.2.0
 [3.1.0]: https://github.com/manuelcozar55/setup-claude-code/compare/v3.0.1...v3.1.0
 [3.0.1]: https://github.com/manuelcozar55/setup-claude-code/compare/v3.0.0...v3.0.1
 [3.0.0]: https://github.com/manuelcozar55/setup-claude-code/compare/v2.3.0...v3.0.0

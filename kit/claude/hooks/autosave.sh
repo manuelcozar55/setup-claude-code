@@ -19,5 +19,13 @@ P=$(nucleo_sesion_pid 2>/dev/null) && export CLAUDE_PID=$P
 HO=$(dirname "${BASH_SOURCE[0]}")/../bin/handoff
 [ -x "$HO" ] || HO=$HOME/.claude/bin/handoff
 [ -x "$HO" ] || exit 0
-printf '%s' "$IN" | timeout 5 "$HO" --auto --json >/dev/null 2>&1 || true
+printf '%s' "$IN" | timeout 5 "$HO" --auto --json >/dev/null 2>&1 || {
+  RC=$?
+  # handoff anota en autosave.log cada turno, guardado u omitido; si muere (timeout, set -e) no anota nada: lo anota el hook.
+  SID=$(jq -r '.session_id // empty' <<<"$IN" 2>/dev/null); case $SID in '' | *[!A-Za-z0-9_-]*) SID=- ;; esac
+  case $(jq -r '.hook_event_name // empty' <<<"$IN" 2>/dev/null) in PostCompact) MO=compact ;; SessionEnd) MO=fin ;; *) MO=stop ;; esac
+  M="rc $RC"; [ "$RC" != 124 ] || M="rc 124: timeout de 5 s"
+  L=${CLAUDE_HOME:-$HOME/.claude}/session-logs
+  mkdir -p "$L" 2>/dev/null && printf '%s\t%s\t%s\t0\t0\tfallo=%s\n' "$(date -u +%FT%TZ)" "$SID" "$MO" "$M" >>"$L/autosave.log" 2>/dev/null
+}
 exit 0

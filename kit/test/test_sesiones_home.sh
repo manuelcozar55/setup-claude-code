@@ -261,7 +261,8 @@ sleep 300 & PY=$!; PIDS+=("$PY")
 ok "21 resume desde otro proceso (el dueño murió) adopta la ranura y la inyecta" "$(hook "$HC" "$PY" resume sid-x | command grep -c "<nucleo-datos .*sesiones/.*-$PY/")" 1
 ok "21 la ranura ahora lleva el pid nuevo y su .proceso" "$(find "$SES" -maxdepth 1 -name "*-$PY" | wc -l | tr -d ' '),$(find "$SES" -maxdepth 1 -name "*-$PX" | wc -l | tr -d ' ')" "1,0"
 sleep 300 & PZ=$!; PIDS+=("$PZ")
-ok "21 startup no adopta" "$(hook "$HC" "$PZ" startup sid-x >/dev/null; find "$SES" -maxdepth 1 -name "*-$PZ" | wc -l | tr -d ' ')" 0
+# (la ranura vacía de PZ sí puede nacer: el índice dicta `--proyecto` con su --ranura)
+ok "21 startup no adopta" "$(hook "$HC" "$PZ" startup sid-x >/dev/null; find "$SES" -path "*-$PZ/nucleo.md" | wc -l | tr -d ' '),$(find "$SES" -path "*-$PY/nucleo.md" | wc -l | tr -d ' ')" "0,1"
 
 # ---- 2.1.0: vínculo de una sesión de ~ con un proyecto (`handoff --proyecto`, D1-D5). Los «sin vínculo» de arriba son el criterio 1.
 mkrepo() { mkdir -p "$1"; git -C "$1" init -q; git -C "$1" -c user.email=t@t -c user.name=t commit -q --allow-empty -m inicial; }
@@ -413,5 +414,38 @@ ok "26 --apply: la mueve a archivo/ (no borra)" "$(ls "$HOME/.claude/estado/arch
 # shellcheck disable=SC2012  # nombres que crea este mismo test
 ok "26 --apply: las demás siguen donde estaban" "$(ls "$SES" | wc -l | tr -d ' ')" 5
 ok "26 --apply: la viva sigue ahí" "$([ -f "$SES/20240104-0000-$PC/nucleo.md" ] && echo si)" si
+
+# 27. Sandbox (bwrap, con su propio espacio de PIDs): el claude de la sesión no se ve; se simula con CLAUDE_PID de un proceso
+# muerto. Los hooks, fuera y con el pid a la vista, dejan en .sesion el session_id de cada fuente; dentro, --ranura acepta la
+# propia por .sesion, nunca la de otra sesión, y con el proceso a la vista sigue mandando el proceso.
+nuevo; PSB=$NP; ho "$PSB" --desde "$(borrador S1)" --sesion sid-s1 >/dev/null 2>&1; SSB=$(ls -d "$SES"/*-"$PSB")
+ok "27 SessionStart reescribe .sesion en startup, clear, resume y compact" "$(for s in startup clear resume compact; do hook "$HC" "$PSB" "$s" "sid-$s" >/dev/null; cat "$SSB/.sesion"; done | tr '\n' ' ')" "sid-startup sid-clear sid-resume sid-compact "
+touch -d '-30 minutes' "$SSB/nucleo.md"
+ok "27 el aviso tras compactar dicta la orden con --ranura" "$(hook "$HC" "$PSB" compact sid-c2 | command grep -cF -- "--desde <borrador> --sesion sid-c2 --ranura $SSB\`")" 1
+ho "$PM" --desde "$(borrador S2)" --sesion sid-c2 --ranura "$SSB" >/dev/null 2>&1; R=$?
+ok "27 proceso no visible y .sesion = --sesion: --ranura sale 0 y escribe" "$R,$(command grep -c 'paso-S2' "$SSB/nucleo.md")" "0,1"
+CLAUDE_CODE_SESSION_ID=sid-c2 ho - --desde "$(borrador S3)" --ranura "$SSB" >/dev/null 2>&1; R=$?
+ok "27 sin pid y con CLAUDE_CODE_SESSION_ID = .sesion: sale 0 y escribe" "$R,$(command grep -c 'paso-S3' "$SSB/nucleo.md")" "0,1"
+H27=$(dirh "$SSB")
+ho "$PM" --desde "$(borrador S4)" --sesion otra --ranura "$SSB" >/dev/null 2>"$T/err27"; R=$?
+ok "27 proceso no visible y otra sesión: rc 5, lo dice y nada cambia" "$R,$(command grep -c 'su .sesion no es «otra»' "$T/err27"),$(dirh "$SSB")" "5,1,$H27"
+ho "$PB" --desde "$(borrador S5)" --sesion sid-c2 --ranura "$SSB" >/dev/null 2>&1; R=$?
+ok "27 con otro proceso a la vista manda el proceso aunque .sesion coincida: rc 5 y nada cambia" "$R,$(dirh "$SSB")" "5,$H27"
+nuevo; PSP=$NP; C27=$(hook "$HC" "$PSP" startup sid-p27); SSP=$(ls -d "$SES"/*-"$PSP" 2>/dev/null)
+ok "27 el arranque en ~ dicta --proyecto con --sesion y --ranura (la ranura nace con ese .sesion)" "$(command grep -cF -- "\`handoff --proyecto <ruta> --sesion sid-p27 --ranura $SSP\`" <<<"$C27"),$(cat "$SSP/.sesion" 2>/dev/null)" "1,sid-p27"
+mkrepo "$T/repo27"; ho "$PM" --proyecto "$T/repo27" --sesion sid-p27 --ranura "$SSP" >/dev/null 2>&1; R=$?
+ok "27 esa orden funciona sin el proceso a la vista: vincula y reclama el dueño" "$R,$(sed -n 's/^sesion=//p' "$T/repo27/.claude/estado/.dueno" 2>/dev/null)" "0,sid-p27"
+# Cada rechazo de --ranura sin el proceso a la vista dice su causa; un .sesion que no se puede escribir deja rastro.
+CLAUDE_CODE_SESSION_ID='' ho "$PM" --desde "$(borrador S6)" --ranura "$SSB" >/dev/null 2>"$T/err27"; R=$?
+ok "27 sin --sesion: rc 5 y lo dice" "$R,$(command grep -c 'solo se reconoce por --sesion' "$T/err27")" "5,1"
+rm -f -- "$SSP/.sesion"; mkdir "$SSP/.sesion"   # un directorio: no se puede escribir ni como root
+hook "$HC" "$PSP" clear sid-p28 >/dev/null
+ok "27 .sesion que no se puede escribir: queda en autosave.log" "$(command grep -cF "fallo=no se pudo escribir $SSP/.sesion" "$HOME/.claude/session-logs/autosave.log")" 1
+ho "$PM" --desde "$(borrador S7)" --sesion sid-p28 --ranura "$SSP" >/dev/null 2>"$T/err27"; R=$?
+ok "27 .sesion ilegible: rc 5 y lo dice (no «es de otra sesión»)" "$R,$(command grep -c 'no se puede leer' "$T/err27")" "5,1"
+ln -s "$T" "$SES/zz-enlace"
+ho "$PM" --desde "$(borrador S8)" --sesion sid-c2 --ranura "$SSB" >/dev/null 2>"$T/err27"; R=$?
+ok "27 enlace en sesiones/: rc 1 y lo dice" "$R,$(command grep -c 'hay un enlace simbólico' "$T/err27")" "1,1"
+rm -f -- "$SES/zz-enlace"
 [ "$FAIL" -eq 0 ] && echo "PASS" || echo "FAIL"
 exit "$FAIL"

@@ -25,6 +25,11 @@ mkdir -p "$tmp/root"; printf 'path=/root/.claude/x\n' > "$tmp/root/leak.txt"
 set +e; bash "$SCAN" "$tmp/root" >/dev/null 2>&1; rc=$?; set -e
 check "$rc" "1" "ruta /root detectada"
 
+# Caso con clave privada -> FAIL. El patron empieza por guiones: sin -e, grep lo tomaba por una opcion y no detectaba nada.
+mkdir -p "$tmp/pkey"; printf -- '-----BEGIN %s PRIVATE KEY-----\n' RSA > "$tmp/pkey/id.txt"
+set +e; bash "$SCAN" "$tmp/pkey" >/dev/null 2>&1; rc=$?; set -e
+check "$rc" "1" "clave privada detectada"
+
 # Caso con email real (no example) -> FAIL
 mkdir -p "$tmp/mail"; printf 'contact real.person@company.io\n' > "$tmp/mail/leak.txt"
 set +e; bash "$SCAN" "$tmp/mail" >/dev/null 2>&1; rc=$?; set -e

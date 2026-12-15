@@ -93,6 +93,23 @@ test('condense quita markdown y corta en una frase', () => {
 })
 
 
+test('la misión es el último encargo de la persona, con el que abrió la tarea detrás y sin acumular los intermedios', async ($, on) => {
+  on('prompt.submit', (_, e) => ({ text: e.text }))
+  const title = async () => ((await (await $.ui.mount({ plugin: 'cockpit', surface: 'terminal', component: 'AbovePrompt', props: BAND })).find({ type: 'Text', text: /^✱ / }))?.text ?? '') as string
+  await $.command.run({ ...RUN, command: 'simple' })
+  await $.prompt.submit({ text: 'Revisar proyecto', wait: false, origin: { kind: 'composer' } })
+  expect(await title()).toBe('✱ Revisar proyecto')
+  await $.prompt.submit({ text: 'Ahora arregla el checkout\ncon cuidado', wait: false, origin: { kind: 'composer' } })
+  expect(await title()).toBe('✱ Ahora arregla el checkout · inicio: Revisar proyecto')
+  await $.prompt.submit({ text: 'Y publica la versión', wait: false, origin: { kind: 'composer' } })
+  expect(await title()).toBe('✱ Y publica la versión · inicio: Revisar proyecto')
+  // A prompt typed while a turn runs is an order, but the mission waits for one at rest.
+  await $.prompt.submit({ text: 'de paso mira esto', wait: false, origin: { kind: 'composer' }, turnId: 't1' })
+  expect(await title()).toBe('✱ Y publica la versión · inicio: Revisar proyecto')
+  await $.prompt.submit({ text: 'Revisar proyecto', wait: false, origin: { kind: 'composer' } })
+  expect(await title()).toBe('✱ Revisar proyecto')
+})
+
 test('un seguimiento conserva misión y tareas', async ($, on) => {
   on('prompt.submit', (_, e) => ({ text: e.text }))
   on('tool.call', { tool: 'TodoWrite' }, () => ({ result: { oldTodos: [], newTodos: TODOS } }) as never)

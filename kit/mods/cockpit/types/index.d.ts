@@ -21,7 +21,16 @@ export type AgentRow = {
   lastActiveAt: number
   endedAt?: number
   activity: string
+  // How its run ended, from `agent.report`: the status it keeps once it leaves `$.agent.list()`.
+  outcome?: 'completed' | 'failed' | 'killed'
+  model?: string
+  tokens?: number
+  lastRequestAt?: number
 }
+
+// Background work that is not a subagent (a shell, a monitor, a workflow): it keeps the Dock LIVE until it ends.
+// `agentId`: the subagent that started it; absent for the main loop or when only the Stop snapshot named it.
+export type BgRow = { id: string; type: string; description: string; startedAt: number; agentId?: string }
 
 export type TaskRow = { id: string; subject: string; status: 'pending' | 'in_progress' | 'completed'; activeForm?: string }
 
@@ -46,6 +55,7 @@ declare module 'claude-code' {
       cache: Cache
       warned: number
       agents: AgentRow[]
+      background: BgRow[]
       tasks: TaskRow[]
       summary: string
       handoff: Handoff
