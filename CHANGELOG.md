@@ -7,6 +7,17 @@ etiquetado.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`knowledge/EVAL-CRITERIA.md` publicaba como vigente una tirada que el almacén ya no puede
+  respaldar.** La sección «La tirada completa» daba las cifras de v1.7.0 sobre 169 llamadas, y
+  `kit/evals/runs.jsonl` vuelve a tener solo las 98 de agosto: las 71 filas del 29-30 de octubre
+  se perdieron (el almacén está en `.gitignore` y no hay copia). `test_doc_claims.sh` fallaba en
+  cualquier máquina con almacén; el CI no lo veía porque en un clon limpio no existe y esa
+  comprobación se salta. Ahora la tirada vigente vuelve a ser la de 2026-08-27, que el sensor sí
+  contrasta con el almacén, y la de v1.7.0 se conserva íntegra bajo otro título, con una nota
+  fechada que la declara registro histórico no verificable. Ninguna cifra se ha reescrito.
+
 ## [3.2.1] - 2026-12-15
 
 ### Cifras
