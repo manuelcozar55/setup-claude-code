@@ -242,7 +242,14 @@ el informe escribe `SATURADO`: la tasa seguirá subiendo sin que el harness mejo
 Con un solo brazo el bloque dice `NO MEDIBLE` en vez de "0 mudas". Sin control no hay
 forma de saber cuál es muda, y un cero sería mentir por omisión (mutante M15).
 
-## La tirada completa: v1.7.0, dos modelos en el almacén (2026-10-30)
+## La tirada de v1.7.0 (2026-10-30): dos modelos, cifras ya no verificables
+
+> **Nota (2026-12-16): cifras no verificables.** Las 71 filas de esta tirada (29-30 oct,
+> `claude-fable-5-1`) ya no están en `kit/evals/runs.jsonl`, que vuelve a tener solo las 98
+> de agosto. El almacén está en `.gitignore`, git no guarda copia y no se ha encontrado
+> ninguna en esta máquina. Lo que sigue se conserva tal cual, como registro fechado de lo
+> que se publicó con v1.7.0; `test_doc_claims.sh` ya no lo compara con nada. La tirada
+> vigente, la que el sensor sí contrasta con el almacén, es la de 2026-08-27, más abajo.
 
 169 llamadas reales en el almacén: las 98 de agosto con `claude-opus-5[1m]` más la
 tirada M7 de v1.7.0 (29-30 oct), con `claude-fable-5-1` en los dos brazos: 23 tareas
@@ -273,7 +280,7 @@ sin-skills   SIN DATOS, y correrlo no mediria nada: skills no se activaron ni un
 sin-mcp      SIN DATOS, y correrlo no mediria nada: servidores MCP no se activaron ni una vez
 ```
 
-### La lectura alternativa: las filas retiradas contadas
+### La otra lectura de v1.7.0: las filas retiradas contadas
 
 Contadas las 26 filas retiradas, el 429 se lee como 24 suspensos del brazo `off`
 (llamadas con 0 tokens que no corrieron la tarea) y el lift se infla. Es lo que
@@ -294,9 +301,9 @@ sin-skills   SIN DATOS, y correrlo no mediria nada: skills no se activaron ni un
 sin-mcp      SIN DATOS, y correrlo no mediria nada: servidores MCP no se activaron ni una vez
 ```
 
-## La tirada de 2026-08-27: el número existe
+## La tirada completa: 2026-08-27, el número existe
 
-98 llamadas de entonces, los 20 casos, tres brazos, `RUNS=1`, todo con
+98 llamadas reales, los 20 casos, tres brazos, `RUNS=1`, todo con
 `claude-opus-5[1m]` y **sin el proxy Headroom en medio** (con `ANTHROPIC_BASE_URL`
 puesto, el lift mediría harness + proxy a la vez):
 
