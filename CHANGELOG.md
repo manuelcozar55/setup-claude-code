@@ -7,6 +7,21 @@ etiquetado.
 
 ## [Unreleased]
 
+## [3.2.1] - 2026-12-15
+
+### Cifras
+
+Uso real, salida de `efectividad --antes 2026-12-15 --markdown` (2026-11-15 → 2026-12-16, 108 sesiones).
+La 3.2.0 salió este mismo día: la columna «después» es un solo día, el de esa release, y no mide
+los dos arreglos de esta versión.
+
+| Cifra | antes 2026-12-15 | después |
+|---|---|---|
+| Compactaciones por día activo | 3.1 (22 en 7 días) | 5.0 (5 en 1 días) |
+| Frescura de nucleo.md al compactar (≤30 min) | 63.0 % (n=262) | 88.2 % (n=17) |
+| Correcciones de la persona (heurística léxica) | 38.6 % (90/233 mensajes) | 50.2 % (239/476 mensajes) |
+| Falsos positivos revelados (reformulado <60 s) | 96.2 % (25/26 bloqueos) | s/d (0/0 bloqueos) |
+
 ### Fixed
 
 - **`doctor.sh` daba FAIL («componente obligatorio del kit ausente: AGENTS.md») a quien reparte
@@ -2766,7 +2781,8 @@ opt-in, y `install.sh`/`doctor.sh` como bucle de instalación y diagnóstico.
   contenido), pasos de verificación y el porqué de mantener el eval set
   fuera de CI.
 
-[Unreleased]: https://github.com/manuelcozar55/setup-claude-code/compare/v3.2.0...HEAD
+[Unreleased]: https://github.com/manuelcozar55/setup-claude-code/compare/v3.2.1...HEAD
+[3.2.1]: https://github.com/manuelcozar55/setup-claude-code/compare/v3.2.0...v3.2.1
 [3.2.0]: https://github.com/manuelcozar55/setup-claude-code/compare/v3.1.0...v3.2.0
 [3.1.0]: https://github.com/manuelcozar55/setup-claude-code/compare/v3.0.1...v3.1.0
 [3.0.1]: https://github.com/manuelcozar55/setup-claude-code/compare/v3.0.0...v3.0.1
