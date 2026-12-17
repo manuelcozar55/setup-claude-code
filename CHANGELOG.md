@@ -7,8 +7,27 @@ etiquetado.
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-17
+
+### Cifras
+
+Sin cifras: aún no hay una cohorte de uso en campo posterior a la entrega.
+
+### Added
+
+- Guía AI Engineer y FDE bajo demanda y verificación de su instalación.
+- Instrucciones para comprobar el ZIP con un recibo SHA-256 independiente, sin historial de Git.
+
 ### Fixed
 
+- La plantilla pide no copiar claves a la configuración y conservar la copia
+  de recuperación si la entrada está corrupta. Son instrucciones al modelo,
+  no una garantía de bloqueo.
+- El primer ejercicio funciona con `claude` sin presuponer cockpit.
+- `make bateria` comprueba la sintaxis Python de `efectividad` por separado
+  de ShellCheck. `handoff` hace explícito el tratamiento de errores al archivar.
+- Los datos de prueba del cockpit incluyen el estado plegado del panel que
+  exige el tipado de Claude Code 2.1.345.
 - **`knowledge/EVAL-CRITERIA.md` publicaba como vigente una tirada que el almacén ya no puede
   respaldar.** La sección «La tirada completa» daba las cifras de v1.7.0 sobre 169 llamadas, y
   `kit/evals/runs.jsonl` vuelve a tener solo las 98 de agosto: las 71 filas del 29-30 de octubre
@@ -2792,7 +2811,8 @@ opt-in, y `install.sh`/`doctor.sh` como bucle de instalación y diagnóstico.
   contenido), pasos de verificación y el porqué de mantener el eval set
   fuera de CI.
 
-[Unreleased]: https://github.com/manuelcozar55/setup-claude-code/compare/v3.2.1...HEAD
+[Unreleased]: https://github.com/manuelcozar55/setup-claude-code/compare/v3.3.0...HEAD
+[3.3.0]: https://github.com/manuelcozar55/setup-claude-code/compare/v3.2.1...v3.3.0
 [3.2.1]: https://github.com/manuelcozar55/setup-claude-code/compare/v3.2.0...v3.2.1
 [3.2.0]: https://github.com/manuelcozar55/setup-claude-code/compare/v3.1.0...v3.2.0
 [3.1.0]: https://github.com/manuelcozar55/setup-claude-code/compare/v3.0.1...v3.1.0

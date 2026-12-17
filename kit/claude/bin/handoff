@@ -238,7 +238,10 @@ if [ "$MODO" = archivar ]; then
   while IFS= read -r D; do
     [ -n "$D" ] || continue
     if [ "$APPLY" = 1 ]; then
-      mkdir -p "$AR" && mv -T -- "$D" "$AR/sesion-${D##*/}" 2>/dev/null || { echo "handoff: no pude mover $D" >&2; continue; }
+      if ! mkdir -p "$AR" || ! mv -T -- "$D" "$AR/sesion-${D##*/}" 2>/dev/null; then
+        echo "handoff: no pude mover $D" >&2
+        continue
+      fi
       N=$((N + 1)); echo "archivada: $D -> $AR/sesion-${D##*/}"
     else N=$((N + 1)); echo "$D"
     fi
