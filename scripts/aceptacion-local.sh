@@ -35,6 +35,7 @@ comprobar() {
   echo "PASS $nombre"
 }
 ejecutar instalar 0 bash "$REPO/kit/install.sh" </dev/null
+comprobar guia-ai-fde cmp "$REPO/kit/claude/templates/ai-fde.md" "$CLAUDE_HOME/templates/ai-fde.md"
 cp "$CLAUDE_HOME/settings.json" "$D/settings-original.json"
 jq --arg destino "$CLAUDE_HOME" 'walk(if type == "string" then gsub("\\$HOME/\\.claude"; $destino) else . end)' \
   "$D/settings-original.json" > "$CLAUDE_HOME/settings.json"

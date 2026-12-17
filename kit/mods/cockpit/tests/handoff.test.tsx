@@ -2221,7 +2221,7 @@ test('handoff: el relleno lleva la primera línea de «Siguiente acción» del d
 })
 
 // What the dock says once the clear is done, read from the drawn text.
-const BAND = { hasSurvey: false, isWorking: false, maxRows: 20, bodyColumns: 200, scroll: { offset: 0, bodyRows: 20 }, view: {} }
+const BAND = { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 20, bodyColumns: 200, scroll: { offset: 0, bodyRows: 20 }, view: {} }
 
 for (const mode of ['manual', 'autonomo'] as const) {
   test(`HOME ${mode}: dos handoffs usan la ranura canónica y conservan la misión tras reiniciar atoms`, async ($, on) => {

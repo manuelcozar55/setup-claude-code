@@ -116,7 +116,7 @@ test('autosave: con dirty, ≥5 turnos y ≥10 min por turnos (8) guarda en sile
   expect(files[`${EST}/nucleo.md`]).toContain('T2')
   expect(seen.toasts).toEqual([])
   expect(seen.fills).toEqual([])
-  const ui = await $.ui.mount({ plugin: 'cockpit', surface: 'terminal', component: 'AbovePrompt', props: { hasSurvey: false, isWorking: false, maxRows: 20, bodyColumns: 200, scroll: { offset: 0, bodyRows: 20 }, view: {} } })
+  const ui = await $.ui.mount({ plugin: 'cockpit', surface: 'terminal', component: 'AbovePrompt', props: BAND })
   expect(await ui.find({ text: /Guardado en|Handoff:|guardado \d/ })).toBeFalsy()
   const pane = await $.ui.mount({ plugin: 'cockpit', surface: 'terminal', component: 'Pane', requestId: 'cockpit', props: DOCK })
   expect(await pane.find({ text: /^guardado \d\d:\d\d$/ })).toBeTruthy()
@@ -274,7 +274,7 @@ test('autosave: un fallo va a ui.log, no a la banda, y espera 10 min antes de re
   expect(seen.forks).toBe(1)
   expect(seen.logs.some(l => l.includes('autosave fallido'))).toBe(true)
   expect(seen.toasts).toEqual([])
-  const ui = await $.ui.mount({ plugin: 'cockpit', surface: 'terminal', component: 'AbovePrompt', props: { hasSurvey: false, isWorking: false, maxRows: 20, bodyColumns: 200, scroll: { offset: 0, bodyRows: 20 }, view: {} } })
+  const ui = await $.ui.mount({ plugin: 'cockpit', surface: 'terminal', component: 'AbovePrompt', props: BAND })
   expect(await ui.find({ text: /Handoff fallido/ })).toBeFalsy()
   await clock.advance(11 * MIN)
   await $.turn.complete(DONE_TURN)
@@ -318,7 +318,7 @@ test('/autosave off desactiva, status informa y on reactiva', async ($, on) => {
   expect(seen.forks).toBe(1)
 })
 
-const BAND = { hasSurvey: false, isWorking: false, maxRows: 20, bodyColumns: 200, scroll: { offset: 0, bodyRows: 20 }, view: {} }
+const BAND = { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 20, bodyColumns: 200, scroll: { offset: 0, bodyRows: 20 }, view: {} }
 async function startTimer($: any, on: Parameters<TestBody>[1]) {
   on('session.start', () => ({ cwd: '/work/proyecto' }))
   on('command.register', () => ({ value: undefined }) as never)

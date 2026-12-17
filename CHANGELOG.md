@@ -7,7 +7,22 @@ etiquetado.
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-17
+
+### Cifras
+
+Sin cifras: versión local sin una cohorte de uso posterior a la entrega.
+
+### Added
+
+- Guía AI Engineer y FDE bajo demanda y verificación de su instalación.
+- Instrucciones para comprobar el ZIP con un recibo SHA-256 independiente, sin historial de Git.
+
 ### Fixed
+
+- El primer ejercicio funciona con `claude` sin presuponer cockpit.
+- `make bateria` comprueba la sintaxis Python de `efectividad` por separado
+  de ShellCheck. `handoff` hace explícito el tratamiento de errores al archivar.
 
 - **`knowledge/EVAL-CRITERIA.md` publicaba como vigente una tirada que el almacén ya no puede
   respaldar.** La sección «La tirada completa» daba las cifras de v1.7.0 sobre 169 llamadas, y

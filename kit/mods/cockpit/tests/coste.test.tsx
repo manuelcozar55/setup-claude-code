@@ -16,7 +16,7 @@ const MIN = 60_000
 // Simulating hours fires the mod's 1.5 s poll thousands of times: ~4 s of CPU on an idle machine, over the default
 // 5000 ms on a loaded or slower one. A time budget, not an assertion.
 const HOURS = { timeoutMs: 30_000 }
-const BAND = { hasSurvey: false, isWorking: false, maxRows: 20, bodyColumns: 200, scroll: { offset: 0, bodyRows: 20 }, view: {} }
+const BAND = { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 20, bodyColumns: 200, scroll: { offset: 0, bodyRows: 20 }, view: {} }
 const USAGE = { input_tokens: 100, output_tokens: 50, cache_read_input_tokens: 20, cache_creation_input_tokens: 5 }
 
 const ok = (stdout = '') => ({ value: { exitCode: 0, stdout, stderr: '' } }) as never

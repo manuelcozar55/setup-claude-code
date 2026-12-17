@@ -1,6 +1,6 @@
 # SCC · setup-claude-code
 
-**v3.2.1, estable** · cockpit: 0.12.0 · necesita Claude Code 2.1.311 o posterior, bash ≥ 5, jq, git y python3 · Linux o WSL2.
+**v3.3.0, estable** · cockpit: 0.12.0 · necesita Claude Code 2.1.311 o posterior, bash ≥ 5, jq, git y python3 · Linux o WSL2.
 
 SCC frena en tu Claude Code los errores caros (borrados destructivos, un push a `main`, secretos en un commit) y guarda
 el estado de cada tarea para que un `/clear` o una compactación no te la haga perder.
@@ -40,7 +40,16 @@ Instala solo lo esencial en `~/.claude`, con copia de lo que sobrescribe, y acab
 Después reinicia las sesiones abiertas de Claude Code. Si dice que `~/.local/bin` no está en tu `PATH`, añade
 `export PATH="$HOME/.local/bin:$PATH"` a tu `~/.bashrc`.
 
-Para usarlo, abre `claude` como siempre.
+Para usarlo, abre `claude` desde tu proyecto. No necesitas el lanzador opcional `scc`.
+
+## Primer ejercicio sin tocar código
+
+Pide: «Grill Me. Quiero automatizar la clasificación de solicitudes. Antes de programar,
+cuestiona la necesidad de IA, compara una regla sencilla y define cuándo parar el piloto».
+La [guía AI Engineer y FDE](kit/claude/templates/ai-fde.md) se instala en
+`~/.claude/templates/ai-fde.md` y se consulta bajo demanda. Incluye evaluación, TDD y LLM Wiki.
+Son prácticas en lenguaje natural, no comandos ni plugins nuevos. Si conservaste instrucciones
+propias al actualizar, revisa la sección «Trabajo de campo» de `CLAUDE.kit.md` e intégrala a mano.
 
 ## Tres ideas
 

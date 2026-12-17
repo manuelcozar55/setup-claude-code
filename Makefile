@@ -109,7 +109,7 @@ test-cockpit: ## tsc en clon limpio + contrato con el CLI real + claude plugin v
 
 # bateria: los cuatro oraculos de cierre, cada uno con su .rc y su .log. Corren todos aunque uno falle; rc != 0 si
 # alguno falla. Una herramienta ausente da rc 127 (el shell lo da solo), nunca un SKIP. Los BATERIA_* se pueden
-# sustituir (los tests lo hacen con dobles). Alcance de shellcheck: todos los .sh versionados y kit/claude/bin/*.
+# sustituir (los tests lo hacen con dobles). En bin/, efectividad es Python y se compila sin escribir caché.
 BATERIA_DIR ?= .claude/estado/informes/$(shell date +%F)-bateria
 BATERIA_BASE ?= $(shell git describe --tags --abbrev=0 2>/dev/null)
 BATERIA_TEST_CMD ?= $(MAKE) --no-print-directory test
@@ -120,7 +120,8 @@ BATERIA_GITLEAKS ?= gitleaks
 bateria: ## make test + shellcheck + scan-secrets + gitleaks (BATERIA_DIR, BATERIA_BASE), un .rc y un .log cada uno
 	@d="$(BATERIA_DIR)"; mkdir -p "$$d"; base="$(BATERIA_BASE)"; \
 	$(BATERIA_TEST_CMD) > "$$d/make.log" 2>&1; echo $$? > "$$d/make.rc"; \
-	$(BATERIA_SHELLCHECK) -x $$(git ls-files '*.sh' 'kit/claude/bin/*') > "$$d/sc.log" 2>&1; echo $$? > "$$d/sc.rc"; \
+	( python3 -I -c 'compile(open("kit/claude/bin/efectividad", "rb").read(), "efectividad", "exec")' && \
+	  $(BATERIA_SHELLCHECK) -x $$(git ls-files '*.sh' 'kit/claude/bin/*' ':!kit/claude/bin/efectividad') ) > "$$d/sc.log" 2>&1; echo $$? > "$$d/sc.rc"; \
 	$(BATERIA_SCAN_CMD) > "$$d/scan.log" 2>&1; echo $$? > "$$d/scan.rc"; \
 	$(BATERIA_GITLEAKS) git --log-opts="$${base:+$$base..}HEAD" -c kit/claude/.gitleaks.toml . > "$$d/gl.log" 2>&1; echo $$? > "$$d/gl.rc"; \
 	r="make=$$(cat "$$d/make.rc") sc=$$(cat "$$d/sc.rc") scan=$$(cat "$$d/scan.rc") gl=$$(cat "$$d/gl.rc")"; \
